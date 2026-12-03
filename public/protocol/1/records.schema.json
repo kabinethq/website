@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kabinethq.com/protocol/1/records.schema.json",
+  "title": "Records",
+  "description": "Records, list pages and options. A record's fields depend on the resource; its `_` meta keys don't.",
+  "$defs": {
+    "RecordFields": {
+      "title": "RecordFields",
+      "description": "What every record has: its key, `_can`, and, when soft-deleted, `_trashed`. Any other `_` key is unknown; a field never starts with `_`.",
+      "type": "object",
+      "required": ["id", "_can"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Key" },
+        "_can": { "anyOf": [{ "$ref": "#/$defs/Abilities" }, { "$ref": "#/$defs/TrashedAbilities" }] },
+        "_trashed": { "const": true }
+      },
+      "patternProperties": {
+        "^[^_]": { "$ref": "common.schema.json#/$defs/Scalar" }
+      },
+      "$comment": "A live record says only `update` / `delete`; a deleted one also `restore` / `force_delete`.",
+      "if": { "required": ["_trashed"] },
+      "then": { "properties": { "_can": { "$ref": "#/$defs/TrashedAbilities" } } },
+      "else": { "properties": { "_can": { "$ref": "#/$defs/Abilities" } } }
+    },
+    "Record": {
+      "title": "Record",
+      "description": "A record (show, create, update, restore), a list row, or a record as its view page shows it.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/RecordFields" }],
+      "unevaluatedProperties": false
+    },
+    "Abilities": {
+      "title": "Abilities",
+      "description": "What the server says this user may do to a live record.",
+      "type": "object",
+      "required": ["update", "delete"],
+      "properties": {
+        "update": { "type": "boolean" },
+        "delete": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "TrashedAbilities": {
+      "title": "TrashedAbilities",
+      "description": "A deleted record changes only by being restored or deleted for good.",
+      "type": "object",
+      "required": ["update", "delete", "restore", "force_delete"],
+      "properties": {
+        "update": { "const": false },
+        "delete": { "const": false },
+        "restore": { "type": "boolean" },
+        "force_delete": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "ListPage": {
+      "title": "ListPage",
+      "description": "`GET /panel/resources/{r}/records?page&per_page&sort&search&filter[...]`.",
+      "type": "object",
+      "required": ["data", "meta", "summaries"],
+      "properties": {
+        "data": { "type": "array", "items": { "$ref": "#/$defs/Record" } },
+        "meta": {
+          "type": "object",
+          "required": ["page", "per_page", "total", "last_page"],
+          "properties": {
+            "page": { "type": "integer", "minimum": 1 },
+            "per_page": { "type": "integer", "minimum": 1 },
+            "total": { "type": "integer", "minimum": 0 },
+            "last_page": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "summaries": { "$ref": "#/$defs/Summaries" }
+      },
+      "additionalProperties": false
+    },
+    "Summaries": {
+      "title": "Summaries",
+      "description": "Per column, over the whole filtered list (not the page); `null` over no rows.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "sum": { "type": ["number", "null"] },
+          "avg": { "type": ["number", "null"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "OptionList": {
+      "title": "OptionList",
+      "description": "`GET /panel/resources/{r}/fields/{field}/options?search&value&depends[...]`: related records' keys and titles.",
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/Choice" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

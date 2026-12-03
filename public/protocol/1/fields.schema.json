@@ -1,0 +1,873 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kabinethq.com/protocol/1/fields.schema.json",
+  "title": "Fields",
+  "description": "The component vocabulary: form fields, table columns and filters, infolist entries. Closed: custom components aren't in the protocol yet.",
+  "$defs": {
+    "FieldKey": {
+      "title": "FieldKey",
+      "description": "A column of the model, or `relation.column` in a table or an infolist.",
+      "type": "string",
+      "minLength": 1
+    },
+    "FormProps": {
+      "title": "FormProps",
+      "description": "What every form field (of a record or an action) may say. A flag is written only when true. `default`: what create stores for a field the user can't write.",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "const": true
+        },
+        "readonly": {
+          "const": true
+        },
+        "default": {
+          "$ref": "common.schema.json#/$defs/Scalar"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/Expr"
+        },
+        "depends_on": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "FormField": {
+      "title": "FormField",
+      "description": "A field of a record's or an action's form.",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextInput"
+        },
+        {
+          "$ref": "#/$defs/NumberInput"
+        },
+        {
+          "$ref": "#/$defs/Select"
+        },
+        {
+          "$ref": "#/$defs/RelationshipSelect"
+        },
+        {
+          "$ref": "#/$defs/Toggle"
+        },
+        {
+          "$ref": "#/$defs/FileInput"
+        }
+      ]
+    },
+    "TextInput": {
+      "title": "TextInput",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "TextInput"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "NumberInput": {
+      "title": "NumberInput",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "NumberInput"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "min": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Select": {
+      "title": "Select",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "Select"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/Option"
+              }
+            }
+          },
+          "required": [
+            "options"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RelationshipSelect": {
+      "title": "RelationshipSelect",
+      "description": "Options come from `optionsUrl` (`?search`, `?value`, `?depends[...]`).",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "RelationshipSelect"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "optionsUrl": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          },
+          "required": [
+            "optionsUrl"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Toggle": {
+      "title": "Toggle",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "Toggle"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "FileInput": {
+      "title": "FileInput",
+      "description": "Sent as a multipart part named after the field.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "FileInput"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "accept": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^\\."
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ColumnProps": {
+      "title": "ColumnProps",
+      "description": "`filter`: the filter shown in this column's header.",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "const": true
+        },
+        "searchable": {
+          "const": true
+        },
+        "filter": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Column": {
+      "title": "Column",
+      "description": "A table column.",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextColumn"
+        },
+        {
+          "$ref": "#/$defs/NumberColumn"
+        },
+        {
+          "$ref": "#/$defs/BadgeColumn"
+        },
+        {
+          "$ref": "#/$defs/BooleanColumn"
+        }
+      ]
+    },
+    "TextColumn": {
+      "title": "TextColumn",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "TextColumn"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "NumberColumn": {
+      "title": "NumberColumn",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "NumberColumn"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "summaries": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "sum",
+                  "avg"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BadgeColumn": {
+      "title": "BadgeColumn",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "BadgeColumn"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/Choice"
+              }
+            }
+          },
+          "required": [
+            "options"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "BooleanColumn": {
+      "title": "BooleanColumn",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "BooleanColumn"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "FilterProps": {
+      "title": "FilterProps",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "Filter": {
+      "title": "Filter",
+      "description": "A table filter: `filter[key]=…` in the list query.",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/BooleanFilter"
+        },
+        {
+          "$ref": "#/$defs/SelectFilter"
+        },
+        {
+          "$ref": "#/$defs/RangeFilter"
+        }
+      ]
+    },
+    "BooleanFilter": {
+      "title": "BooleanFilter",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "BooleanFilter"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FilterProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "SelectFilter": {
+      "title": "SelectFilter",
+      "description": "Static `options` or `optionsUrl`, never both; `depends_on` names other filters.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "SelectFilter"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FilterProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/Option"
+              }
+            },
+            "optionsUrl": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "depends_on": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "if": {
+            "required": [
+              "options"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "optionsUrl"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "optionsUrl"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RangeFilter": {
+      "title": "RangeFilter",
+      "description": "`filter[key][min]` / `filter[key][max]`.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "RangeFilter"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FilterProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Entry": {
+      "title": "Entry",
+      "description": "A read-only value of the view page, visible by the same rules as its field or column.",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextEntry"
+        },
+        {
+          "$ref": "#/$defs/NumberEntry"
+        },
+        {
+          "$ref": "#/$defs/BadgeEntry"
+        },
+        {
+          "$ref": "#/$defs/BooleanEntry"
+        }
+      ]
+    },
+    "TextEntry": {
+      "title": "TextEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "TextEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "NumberEntry": {
+      "title": "NumberEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "NumberEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "BadgeEntry": {
+      "title": "BadgeEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "BadgeEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/Choice"
+              }
+            }
+          },
+          "required": [
+            "options"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "BooleanEntry": {
+      "title": "BooleanEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "BooleanEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Expr": {
+      "title": "Expr",
+      "description": "A bounded expression the client evaluates (not JS); the server repeats it on save.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "field"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "eq",
+                "in"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/Expr"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "filled",
+                "not"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "$ref": "#/$defs/Expr"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "args"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "and",
+                "or"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Expr"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "EntryProps": {
+      "title": "EntryProps",
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
