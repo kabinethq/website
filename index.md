@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: kabinet
-  text: Build business applications in Rust.
+  text: Build business applications in Rust, PHP or Go.
   tagline: Customize everything in Vue. — Experimental, pre-release; no packages are published yet.
   actions:
     - theme: brand

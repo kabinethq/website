@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'kabinet',
-  description: 'Build business applications in Rust. Customize everything in Vue.',
+  description: 'Build business applications in Rust, PHP or Go. Customize everything in Vue.',
   lang: 'en-US',
   cleanUrls: true,
   lastUpdated: false,

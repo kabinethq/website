@@ -9,7 +9,7 @@ kabinet is a framework for admin panels and business applications — back-offic
 You describe **resources** (models with their forms, tables, filters and actions) on the server;
 a ready-made frontend renders them. When the standard UI is not enough, you replace any part of it in Vue.
 
-> Build business applications in Rust. Customize everything in Vue.
+> Build business applications in Rust, PHP or Go. Customize everything in Vue.
 
 ## How it fits together
 
