@@ -1,4 +1,11 @@
 import { defineConfig } from 'vitepress'
+import { backendPages, backends } from './backends'
+
+const backendSidebars = Object.fromEntries(backends.map(({ id, name }) => [
+  `/backends/${id}/`,
+  [{ text: name, items: backendPages.map(({ text, link }) => ({ text, link: `/backends/${id}/${link}` })) },
+    { text: 'All backends', link: '/backends/' }],
+]))
 
 export default defineConfig({
   title: 'kabinet',
@@ -11,18 +18,21 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/' },
+      { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
       { text: 'Protocol', link: '/guide/protocol' },
       { text: 'Roadmap', link: '/guide/roadmap' },
       { text: 'Demo', link: 'https://demo.kabinethq.com' },
     ],
     sidebar: {
+      ...backendSidebars,
       '/guide/': [
         {
           text: 'Guide',
           items: [
             { text: 'Introduction', link: '/guide/' },
             { text: 'Concepts', link: '/guide/concepts' },
-            { text: 'Protocol', link: '/guide/protocol' },
+            { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
+      { text: 'Protocol', link: '/guide/protocol' },
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],
         },

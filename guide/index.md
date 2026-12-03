@@ -53,4 +53,5 @@ needs no rebuild; a custom build is optional.
 
 - [Concepts](./concepts) — resources, pages, actions, runs, notifications.
 - [Protocol](./protocol) — the JSON contract between backend and frontend.
+- [Backends](/backends/) — Laravel · Rust, PHP, Go; how each declares resources and pages.
 - [Roadmap](./roadmap) — what is proven and what is open.
