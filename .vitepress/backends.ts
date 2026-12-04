@@ -2,7 +2,6 @@
 export const backends = [
   { id: 'laravel-rust', name: 'Laravel · Rust' },
   { id: 'laravel-php', name: 'Laravel · PHP' },
-  { id: 'symfony-doctrine', name: 'Symfony · Doctrine' },
   { id: 'laravel-go', name: 'Laravel · Go' },
 ]
 

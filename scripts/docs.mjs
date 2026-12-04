@@ -18,7 +18,6 @@ const sources = [
   ['js/vue/docs/index.md', 'guide/frontend.md'],
   ['rust/kabinet/docs', 'backends/laravel-rust'],
   ['php/laravel/docs', 'backends/laravel-php'],
-  ['php/symfony/docs', 'backends/symfony-doctrine'],
   ['go/kabinet/docs', 'backends/laravel-go'],
   ['protocol', 'public/protocol/1', (path) => basename(path) !== 'docs'],
 ]
