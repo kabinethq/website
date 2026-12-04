@@ -11,9 +11,11 @@ pnpm build     # output in .vitepress/dist
 pnpm preview   # serve the build
 ```
 
-Pages are Markdown: `index.md` (landing) and `guide/`. Files in `public/` are served as-is:
-`public/protocol/1/*.schema.json` are the protocol's JSON Schemas (their `$id` points here),
-copied from `experements/27-protocol-schema/protocol/` — copy again when they change.
+Pages are Markdown: `index.md` (landing) and `guide/`. The docs next to the code (`protocol/`, `js/vue/docs/`,
+`*/docs/` of each core) and the protocol's JSON Schemas (`public/protocol/1/`, their `$id` points here) are copied
+in by `scripts/docs.mjs` from the kabinet checkout (`KABINET_DIR`, locally the folder above). Until that repository
+is on GitHub the copies are committed: run `pnpm docs` and commit them when the docs change; CI builds what is
+committed.
 
 ## Deploy (GitHub Pages)
 

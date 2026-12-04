@@ -2,41 +2,125 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/records.schema.json",
   "title": "Records",
-  "description": "Records, list pages and options. A record's fields depend on the resource; its `_` meta keys don't.",
+  "description": "Records, list pages and options. A record is an envelope: its field values under `values`, what the server says about it next to them.",
   "$defs": {
     "RecordFields": {
       "title": "RecordFields",
-      "description": "What every record has: its key, `_can`, and, when soft-deleted, `_trashed`. Any other `_` key is unknown; a field never starts with `_`.",
+      "description": "What every record has: its key, its field values, `version`, `can`, and, when soft-deleted, `trashed`; a list row and the view page also `display` when the server formats a value.",
       "type": "object",
-      "required": ["id", "_can"],
+      "required": [
+        "id",
+        "values",
+        "version",
+        "can"
+      ],
       "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/Key" },
-        "_can": { "anyOf": [{ "$ref": "#/$defs/Abilities" }, { "$ref": "#/$defs/TrashedAbilities" }] },
-        "_trashed": { "const": true }
-      },
-      "patternProperties": {
-        "^[^_]": { "$ref": "common.schema.json#/$defs/Scalar" }
+        "id": {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        "values": {
+          "$ref": "#/$defs/Values"
+        },
+        "display": {
+          "type": "object",
+          "description": "Text the server made for a column or entry (`display`), by its key: shown instead of the value. The value itself stays, for sorting, summaries and custom components. Absent when there is none.",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "can": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Abilities"
+            },
+            {
+              "$ref": "#/$defs/TrashedAbilities"
+            }
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Opaque; the same while the stored row is the same, different after any change to it. Sent back on update and record actions to catch a concurrent change (409)."
+        },
+        "trashed": {
+          "const": true
+        }
       },
       "$comment": "A live record says only `update` / `delete`; a deleted one also `restore` / `force_delete`.",
-      "if": { "required": ["_trashed"] },
-      "then": { "properties": { "_can": { "$ref": "#/$defs/TrashedAbilities" } } },
-      "else": { "properties": { "_can": { "$ref": "#/$defs/Abilities" } } }
+      "if": {
+        "required": [
+          "trashed"
+        ]
+      },
+      "then": {
+        "properties": {
+          "can": {
+            "$ref": "#/$defs/TrashedAbilities"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "can": {
+            "$ref": "#/$defs/Abilities"
+          }
+        }
+      }
+    },
+    "Values": {
+      "title": "Values",
+      "description": "A record's field, column and entry values by key (`category.name` for a related record's, computed ones too).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/FieldValue"
+      }
     },
     "Record": {
       "title": "Record",
       "description": "A record (show, create, update, restore), a list row, or a record as its view page shows it.",
       "type": "object",
-      "allOf": [{ "$ref": "#/$defs/RecordFields" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/RecordFields"
+        }
+      ],
       "unevaluatedProperties": false
+    },
+    "RecordInput": {
+      "title": "RecordInput",
+      "description": "The body of a create (`POST …/records`) and an update (`PATCH …/records/{id}`): the form's values, and on an update the `version` the form was loaded at. Keys a form doesn't have are ignored; errors are keyed by field (`name`, `contacts.0.name`).",
+      "type": "object",
+      "required": [
+        "values"
+      ],
+      "properties": {
+        "values": {
+          "$ref": "#/$defs/Values"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     },
     "Abilities": {
       "title": "Abilities",
       "description": "What the server says this user may do to a live record.",
       "type": "object",
-      "required": ["update", "delete"],
+      "required": [
+        "update",
+        "delete"
+      ],
       "properties": {
-        "update": { "type": "boolean" },
-        "delete": { "type": "boolean" }
+        "update": {
+          "type": "boolean"
+        },
+        "delete": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
@@ -44,34 +128,75 @@
       "title": "TrashedAbilities",
       "description": "A deleted record changes only by being restored or deleted for good.",
       "type": "object",
-      "required": ["update", "delete", "restore", "force_delete"],
+      "required": [
+        "update",
+        "delete",
+        "restore",
+        "force_delete"
+      ],
       "properties": {
-        "update": { "const": false },
-        "delete": { "const": false },
-        "restore": { "type": "boolean" },
-        "force_delete": { "type": "boolean" }
+        "update": {
+          "const": false
+        },
+        "delete": {
+          "const": false
+        },
+        "restore": {
+          "type": "boolean"
+        },
+        "force_delete": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
     "ListPage": {
       "title": "ListPage",
-      "description": "`GET /panel/resources/{r}/records?page&per_page&sort&search&filter[...]`.",
+      "description": "`GET /kabinet/resources/{r}/records?page&per_page&sort&search&filter[...]`.",
       "type": "object",
-      "required": ["data", "meta", "summaries"],
+      "required": [
+        "data",
+        "meta",
+        "summaries"
+      ],
       "properties": {
-        "data": { "type": "array", "items": { "$ref": "#/$defs/Record" } },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Record"
+          }
+        },
         "meta": {
           "type": "object",
-          "required": ["page", "per_page", "total", "last_page"],
+          "required": [
+            "page",
+            "per_page",
+            "total",
+            "last_page"
+          ],
           "properties": {
-            "page": { "type": "integer", "minimum": 1 },
-            "per_page": { "type": "integer", "minimum": 1 },
-            "total": { "type": "integer", "minimum": 0 },
-            "last_page": { "type": "integer", "minimum": 1 }
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "last_page": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
           "additionalProperties": false
         },
-        "summaries": { "$ref": "#/$defs/Summaries" }
+        "summaries": {
+          "$ref": "#/$defs/Summaries"
+        }
       },
       "additionalProperties": false
     },
@@ -83,19 +208,251 @@
         "type": "object",
         "minProperties": 1,
         "properties": {
-          "sum": { "type": ["number", "null"] },
-          "avg": { "type": ["number", "null"] }
+          "sum": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
         },
         "additionalProperties": false
       }
     },
     "OptionList": {
       "title": "OptionList",
-      "description": "`GET /panel/resources/{r}/fields/{field}/options?search&value&depends[...]`: related records' keys and titles.",
+      "description": "`GET /kabinet/resources/{r}/fields/{field}/options?search&value&depends[...]`: related records' keys and titles.",
       "type": "object",
-      "required": ["data"],
+      "required": [
+        "data"
+      ],
       "properties": {
-        "data": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/Choice" } }
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Choice"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "GlobalSearch": {
+      "title": "GlobalSearch",
+      "description": "`GET /kabinet/search?q`: up to 5 records per resource the user may list, found by that resource's own search; groups in menu order, empty ones left out.",
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchGroup"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchGroup": {
+      "title": "SearchGroup",
+      "type": "object",
+      "required": [
+        "resource",
+        "label",
+        "records"
+      ],
+      "properties": {
+        "resource": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/SearchHit"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SearchHit": {
+      "title": "SearchHit",
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Upload": {
+      "title": "Upload",
+      "description": "`POST …/fields/{field}/uploads` (new record) or `POST …/records/{id}/fields/{field}/uploads`: a file waiting to be saved into that field as `{ upload }`.",
+      "type": "object",
+      "required": [
+        "upload",
+        "name"
+      ],
+      "properties": {
+        "upload": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "FormSync": {
+      "title": "FormSync",
+      "description": "`POST …/form/sync` (new record) or `POST …/records/{id}/form/sync`: the state of every field with `sync_on` the user sees, from the form's values. The same rules apply on save.",
+      "type": "object",
+      "required": [
+        "fields"
+      ],
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldState"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "FieldState": {
+      "title": "FieldState",
+      "description": "`readonly` and `required` as they now are (static props included). `value`, only with `readonly`: what save will store.",
+      "type": "object",
+      "required": [
+        "readonly",
+        "required"
+      ],
+      "properties": {
+        "readonly": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "value": {
+          "$ref": "common.schema.json#/$defs/Scalar"
+        }
+      },
+      "additionalProperties": false
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "`GET …/records/{id}/audit`: a record's events, newest first, at most the resource's limit (demo: 20).",
+      "type": "object",
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AuditEvent"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "One change. `changes` — the record form's fields the reader may see, `from` → `to`, as the record shows them; empty for `deleted` / `restored`. `action` — the action that made the change.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "user",
+        "at",
+        "changes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "created",
+            "updated",
+            "deleted",
+            "restored",
+            "action"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "user": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "common.schema.json#/$defs/Key"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "at": {
+          "$ref": "common.schema.json#/$defs/Moment"
+        },
+        "changes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "common.schema.json#/$defs/FieldValue"
+              },
+              "to": {
+                "$ref": "common.schema.json#/$defs/FieldValue"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     }

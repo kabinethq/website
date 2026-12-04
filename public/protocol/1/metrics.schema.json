@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/metrics.schema.json",
   "title": "Metrics",
-  "description": "`GET /panel/metrics/{name}`: which shape depends on the block's `component`, which the route doesn't know.",
+  "description": "`GET /kabinet/metrics/{name}`: which shape depends on the block's `component`, which the route doesn't know.",
   "$defs": {
     "MetricData": {
       "title": "MetricData",

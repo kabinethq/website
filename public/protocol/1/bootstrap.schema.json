@@ -2,54 +2,195 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/bootstrap.schema.json",
   "title": "Bootstrap",
-  "description": "`GET /panel/bootstrap`: what this user may open, and how notifications reach them.",
+  "description": "`GET /kabinet/bootstrap`: what this user may open, and how notifications reach them.",
   "$defs": {
     "Bootstrap": {
       "title": "Bootstrap",
       "type": "object",
-      "required": ["resources", "pages", "notifications"],
+      "required": [
+        "protocol",
+        "resources",
+        "pages",
+        "notifications"
+      ],
       "properties": {
-        "resources": { "type": "array", "items": { "$ref": "#/$defs/MenuItem" } },
-        "pages": { "type": "array", "items": { "$ref": "#/$defs/MenuItem" } },
-        "notifications": { "$ref": "#/$defs/NotificationsConfig" }
+        "protocol": {
+          "$ref": "common.schema.json#/$defs/ProtocolVersion"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MenuItem"
+          }
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MenuItem"
+          }
+        },
+        "notifications": {
+          "$ref": "#/$defs/NotificationsConfig"
+        },
+        "theme": {
+          "$ref": "#/$defs/Theme"
+        }
       },
       "additionalProperties": false
     },
     "MenuItem": {
       "title": "MenuItem",
       "type": "object",
-      "required": ["name", "label"],
+      "required": [
+        "name",
+        "label"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "label": { "type": "string" }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Theme": {
+      "title": "Theme",
+      "description": "The look the panel starts in: `light`, `dark`, or `system` (the device's). With `switcher`, the user may change it; their choice stays on their device. Without `theme`, the device's, no switcher.",
+      "type": "object",
+      "required": [
+        "default"
+      ],
+      "properties": {
+        "default": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        },
+        "switcher": {
+          "const": true
+        }
       },
       "additionalProperties": false
     },
     "NotificationsConfig": {
       "title": "NotificationsConfig",
-      "description": "`poll`: seconds between polls; `realtime`: `null` when the backend has no realtime server.",
+      "description": "`poll`: seconds between polls; `realtime`: how new notifications are pushed, `null` when the backend has no realtime transport the protocol knows (the client then only polls).",
       "type": "object",
-      "required": ["poll", "realtime"],
+      "required": [
+        "poll",
+        "realtime"
+      ],
       "properties": {
-        "poll": { "type": "integer", "minimum": 1 },
-        "realtime": { "oneOf": [{ "$ref": "#/$defs/Realtime" }, { "type": "null" }] }
+        "poll": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "realtime": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PusherRealtime"
+            },
+            {
+              "$ref": "#/$defs/CentrifugoRealtime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       },
       "additionalProperties": false
     },
-    "Realtime": {
-      "title": "Realtime",
-      "description": "Where new notifications are pushed (Pusher protocol). The backend picks `authEndpoint`.",
+    "PusherRealtime": {
+      "title": "PusherRealtime",
+      "description": "A Pusher-protocol server (Reverb, Soketi, Pusher). `channel` is the user's private channel `private-kabinet.users.{id}`; `authEndpoint` signs a subscription to it.",
       "type": "object",
-      "required": ["broadcaster", "key", "host", "port", "scheme", "authEndpoint", "channel", "event"],
+      "required": [
+        "transport",
+        "key",
+        "host",
+        "port",
+        "scheme",
+        "authEndpoint",
+        "channel",
+        "event"
+      ],
       "properties": {
-        "broadcaster": { "const": "reverb" },
-        "key": { "type": "string", "minLength": 1 },
-        "host": { "type": "string", "minLength": 1 },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "scheme": { "enum": ["http", "https"] },
-        "authEndpoint": { "type": "string", "pattern": "^/" },
-        "channel": { "type": "string", "pattern": "^private-" },
-        "event": { "type": "string", "minLength": 1 }
+        "transport": {
+          "const": "pusher"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "scheme": {
+          "enum": [
+            "http",
+            "https"
+          ]
+        },
+        "authEndpoint": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Where the signed-in user gets the transport's authorization (same origin, session and CSRF)."
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^private-kabinet\\.users\\.[^.]+$"
+        },
+        "event": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "CentrifugoRealtime": {
+      "title": "CentrifugoRealtime",
+      "description": "A Centrifugo server. `url`: its WebSocket endpoint; `authEndpoint` gives a connection token; `channel` is the user-limited channel `kabinet.users#{id}`, which Centrifugo lets only that user join.",
+      "type": "object",
+      "required": [
+        "transport",
+        "url",
+        "authEndpoint",
+        "channel",
+        "event"
+      ],
+      "properties": {
+        "transport": {
+          "const": "centrifugo"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^wss?://[^/]+/"
+        },
+        "authEndpoint": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Where the signed-in user gets the transport's authorization (same origin, session and CSRF)."
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^kabinet\\.users#[^,#]+$"
+        },
+        "event": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "additionalProperties": false
     }

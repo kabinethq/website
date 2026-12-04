@@ -1,0 +1,142 @@
+# Actions
+
+## Introduction
+
+An action is a command a user runs from the panel: on one record, on the selected records, or on none.
+Use one for anything that is not a plain edit — restocking a product, changing prices in bulk, sending a
+file. The panel finds the record through the scope, checks the policy, validates the form and runs your
+handler in a database transaction; the handler only does the work. See
+[concepts](/guide/concepts#actions).
+
+## Record and bulk actions
+
+A record action gets one record; a bulk action gets each selected record in turn. Add them to the
+resource's `Actions`:
+
+```go
+Actions: []*kabinet.Action[models.Product, models.User]{
+	kabinet.RecordAction("restock", restock),
+	kabinet.BulkAction("deactivate", deactivate).Confirm("Deactivate the selected products?"),
+	// Options:
+	kabinet.RecordAction("discard", discard).Label("Discard draft").Group("More").
+		Destructive().Confirm("Discard this draft?").Authorize(models.CanDeleteProducts),
+},
+```
+
+The handler receives the user, the record and the form values. An action without a form takes
+`kabinet.NoValues`:
+
+```go
+func deactivate(ctx context.Context, _ *models.User, product *models.Product, _ kabinet.NoValues) error {
+	return model.Update(ctx, product, db.Values{"active": false})
+}
+```
+
+A standalone action has no records of its own. Its handler gets a query over the records the user may see:
+
+```go
+kabinet.StandaloneAction("restock_empty", restockEmpty).Label("Restock empty").Authorize(models.CanSeeStock),
+
+func restockEmpty(ctx context.Context, _ *models.User, products *model.Builder[models.Product], values RestockEmpty) (*kabinet.Effect, error) {
+	restocked, err := products.WhereEq("quantity", 0).Update(ctx, db.Values{"quantity": values.Amount})
+	if err != nil {
+		return nil, err
+	}
+	return kabinet.ShowMessage(fmt.Sprintf("Restocked %d products.", restocked)), nil
+}
+```
+
+| Option | Meaning |
+| --- | --- |
+| `Label`, `Group` | the button text; actions of one group share a dropdown |
+| `Confirm`, `Destructive` | ask before running; show a danger button |
+| `Authorize(ability)` | who may run it at all; others don't see it and get `403` |
+| `Policy(func(*M) auth.Ability[U])` | the per-record check; default is the resource's `CanUpdate` |
+
+A bulk action answers with `{ total, succeeded, failed, failures }`. Each record is authorized on its own
+and runs in its own transaction, so one refused record doesn't stop the others.
+
+::: tip
+An action that only reads its record (a label, a report) should use `.Policy(models.CanViewProduct)`, so
+users who can see but not edit the record can run it.
+:::
+
+## Action forms
+
+To ask for input, add fields with `Field` and take a struct with the same JSON names:
+
+```go
+type Restock struct {
+	Amount int64  `json:"amount"`
+	Price  *int64 `json:"price"` // nil: the price stays
+}
+
+kabinet.RecordAction("restock", restock).
+	Field(kabinet.NumberInput("amount").Label("Amount").Required().Min(1)).
+	Field(kabinet.NumberInput("price").Label("New price").Min(0).ReadOnly(kabinet.Denied(models.CanSetPrices))),
+
+func restock(ctx context.Context, _ *models.User, product *models.Product, values Restock) error {
+	if err := model.Increment(ctx, product, "quantity", values.Amount); err != nil {
+		return err
+	}
+	if values.Price == nil {
+		return nil
+	}
+	return model.Update(ctx, product, db.Values{"price": *values.Price})
+}
+```
+
+Action fields follow the same rules as form fields: validation, `Visible` and `ReadOnly`.
+
+::: warning
+A form key that the values struct doesn't have stops the app at startup: its value would never reach the
+handler.
+:::
+
+## Queued actions
+
+A long bulk action can run on the queue instead of in the request. Add `Queued()`:
+
+```go
+kabinet.BulkAction("reprice", reprice).Label("Change prices").Queued().Authorize(models.CanSetPrices).
+	Field(kabinet.NumberInput("percent").Label("Percent").Required().Min(-90)),
+```
+
+The request validates the form and answers `202` with a run id; a worker (`go run . queue:work`) does one
+job per record. The frontend follows the run at `GET /kabinet/runs/{run}` and the user gets a notification
+when it finishes. Each record is changed exactly once, even if a worker dies mid-run. See
+[runs](/guide/concepts#runs).
+
+::: tip
+Only bulk actions can be queued. The built-in export and import are queued too, and their run carries the
+resulting file.
+:::
+
+## Effects
+
+An action can tell the frontend what to do next. Use the `…WithEffect` variant (standalone actions always
+may) and return an effect:
+
+```go
+kabinet.RecordActionWithEffect("replicate", replicate).Label("Duplicate"),
+
+func replicate(ctx context.Context, _ *models.User, product *models.Product, values Replicate) (*kabinet.Effect, error) {
+	copied := *product
+	copied.ID, copied.SKU, copied.Quantity = 0, values.SKU, 0
+	if err := model.Create(ctx, &copied); err != nil {
+		return nil, err
+	}
+	return kabinet.OpenRecord("products", copied.ID), nil
+}
+```
+
+| Effect | What the frontend does |
+| --- | --- |
+| `kabinet.ShowMessage(text)` | shows a message |
+| `kabinet.OpenRecord(resource, key)` | opens the record: its view page, or its form |
+| `kabinet.DownloadFile(name, content)` | downloads the file; only this user can fetch it |
+| `kabinet.Modal(title, component, props)` | shows a frontend component, such as `"KeyValue"`, in a dialog |
+| `kabinet.Event(name, payload)` | hands an event to your custom components |
+
+You don't return an effect for a deleted record: when an action removes its record, the panel answers
+with a `deleted` effect itself and the frontend closes it.

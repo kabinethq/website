@@ -14,19 +14,31 @@ specified as a protocol conformance suite first, and then implemented on all thr
 - Opaque string keys (integers and UUIDs).
 - Actions: record, bulk, standalone; queued runs on the framework's queue with a separate worker.
 - Authentication (session + CSRF), field visibility and read-only fields, action permissions.
-- Notifications: polling or Reverb realtime.
+- Notifications: polling, or realtime over the Pusher protocol (Reverb) or Centrifugo, each a client package.
 - Declarative pages, master-detail, dependent fields and filters.
 - Delete, restore and soft delete; view pages (infolist) and action effects.
 - Dashboards and metrics; import and export.
-- The whole HTTP protocol described in JSON Schema — all three cores pass the same
-  117 conformance tests with no schema violations.
+- The whole HTTP protocol described in JSON Schema.
+- Layout and mobile: grid columns and weights, column widths, a stacked layout on narrow screens.
+- Record versions (a stale save is a `409`) and bulk actions on "all matching records".
+- Live data: action effects (download, event, modal), quiet table refresh, metrics over a table's filters.
+- Search in relationship columns and exact keys; global search across resources.
+- File and image fields, uploaded ahead of the save.
+- Server-side form sync: a field's state (read-only, required, value) from a rule that reads the database.
+- The record-changed event and an audit plugin built only on public hooks.
+- Protocol versions: `major.minor` in every request (`X-Kabinet-Protocol`), `426` on another major; 1.0 is the
+  first version.
+- A configurable API prefix: `/kabinet` by default.
+- Packages: `kabinet` for Rust, PHP and Go, the audit plugin for each, and `@kabinet/vue` — local only, not
+  published. All three cores pass the same 165 conformance tests with no schema violations.
 
 ## Open
 
-- Protocol capability negotiation between client and server versions.
-- Custom components in the protocol (level 2): today the component list is closed.
+- Custom components in the protocol (level 2): a `fallback` for components a client does not have.
+- App wiring in the core: today each app writes its own setup (Rust) or sign-in handlers (Go).
 - Remaining auth flows: remember-me, password reset.
-- Generating frontend types (and possibly backend DTOs) from the JSON Schema.
+- Generating frontend types (and possibly backend DTOs) from the JSON Schema; today they are copied by hand.
+- Audit: standalone actions and records an action creates have no events; relationship values are raw keys.
 
 ## Next phases
 

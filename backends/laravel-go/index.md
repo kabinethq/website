@@ -1,17 +1,156 @@
 # Laravel · Go
 
 ::: warning Not published yet
-The Go module is not released. The code on these pages comes from the prototype and may change.
+The Go module is not released. The code on these pages comes from the package and its demo app and may change.
 :::
 
 | | |
 | --- | --- |
 | Framework | Laravel Go (`go.laravel.com`, beta) |
 | ORM | the Laravel Go ORM |
-| Requires | Go 1.27, PostgreSQL |
-| Protocol | version 1, passes the conformance suite |
+| Requires | Go 1.27, `go.laravel.com` v0.1.0 |
+| Protocol | version 1.0, passes the conformance suite |
 
-This backend implements the [protocol](/guide/protocol) like every other: the same frontend works with it
-unchanged. What differs is how you declare resources, pages and policies — the pages in this section.
+## Introduction
 
-- [Pages and layout](./pages)
+The Go backend serves your models to the kabinet frontend over the [protocol](/guide/protocol). You
+declare resources, pages and policies in Go; the frontend is the same for every backend. It is one Go
+module with two packages:
+
+| Import path | What it is |
+| --- | --- |
+| `kabinethq.com/kabinet` | the core: resources, forms, tables, actions, metrics, pages |
+| `kabinethq.com/kabinet/audit` | a plugin that keeps the history of records |
+
+## Installation
+
+Nothing is published yet, so your app uses the module from a local checkout. List both in a `go.work`:
+
+```txt
+// go.work
+go 1.27.4
+
+use (
+	./demo
+	./kabinet
+)
+```
+
+Then require the module in your app's `go.mod` and point it at the checkout:
+
+```txt
+// demo/go.mod
+require kabinethq.com/kabinet v0.0.0
+
+replace kabinethq.com/kabinet => ../kabinet
+```
+
+::: tip
+The `replace` is needed even with `go.work`: Go 1.27.4 otherwise looks for `v0.0.0` on the network.
+:::
+
+## Setup
+
+First build the panel from your resources and pages. `kabinet.New` checks each resource against its model
+when the app starts, so a typo stops the app instead of failing a request:
+
+```go
+var Panel = kabinet.New(Products(), Suppliers(), Categories()).
+	WithPages(Dashboard(), Overview())
+```
+
+Register the panel as a package (it brings its queued jobs), its broadcast channels and its tables. The
+panel checks CSRF itself after sign-in, so remove CSRF from the web group:
+
+```go
+func Options() laravel.Options {
+	return laravel.Options{
+		Packages: []laravel.Package{Panel},
+		Routes:   laravel.Routes{Web: Web, Channels: kabinet.Channels},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Remove(middleware.ValidateCSRFToken{})
+			m.Web.Append(auth.Session[models.User]{})
+		},
+		Migrations: []db.Migration{
+			{Name: "0001_create_runs_table", Run: kabinet.CreateRunsTable},
+			{Name: "0002_create_notifications_table", Run: kabinet.CreateNotificationsTable},
+			{Name: "0003_create_uploads_table", Run: kabinet.CreateUploadsTable},
+			{Name: "0004_create_jobs_table", Run: queue.CreateTables},
+			// …your own tables
+		},
+	}
+}
+```
+
+Serve the routes with `kabinet.Routes`: sign-in (`/csrf-cookie`, `/login`), then `/me`, `/logout` and the panel
+for signed-in users. Your user type tells the client who is signed in:
+
+```go
+var Web = kabinet.Routes[models.User](Panel) // laravel.Routes{Web: Web}
+
+func (u *User) Account() kabinet.Account {
+	return kabinet.Account{ID: strconv.FormatInt(u.ID, 10), Name: u.Name, Email: u.Email}
+}
+```
+
+The routes sit under `Panel.Prefix()`: `/kabinet` unless you pick another path with
+`kabinet.New(…).WithPrefix("/admin/api")` (tell the frontend the same one: `createKabinet({ base })`). URLs in
+responses (options, run files, downloads) follow the prefix. `kabinet.CheckProtocol` goes first, so a client
+whose `X-Kabinet-Protocol` names another major version gets `426` before anything else runs. Login allows 5 failed
+attempts a minute per email and address.
+
+`WithTheme(kabinet.Dark, true)` sets the look the panel starts in (`kabinet.System`, the device's, unless set) and
+whether users may switch it.
+
+What the package gives you and what your app provides:
+
+| Piece | Where |
+| --- | --- |
+| resource, page, metric, run, notification and file routes | `Panel.Routes` |
+| sign-in routes, the `User` model, the session guard | your app |
+| `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications` and `kabinet_uploads` tables | `kabinet.Create*Table` in your migrations |
+| the jobs table and the worker | the framework: `queue.CreateTables`, `queue:work` |
+| realtime notifications | the framework's broadcasting connection (`BROADCAST_CONNECTION`) |
+
+Queued actions need a worker running `queue:work`. If you want a job held by a crashed worker to come back
+quickly, swap in the panel's database queue:
+
+```go
+Register: func(app *laravel.Registrar) error {
+	jobs := app.Config().Queue.Connections["database"]
+	app.QueueConnection("database", queue.Connection{
+		Driver: kabinet.ReclaimingDatabaseQueue(jobs.Table, 5*time.Second),
+		Queue:  jobs.Queue,
+	})
+	return nil
+},
+```
+
+### Realtime notifications
+
+kabinet picks no transport: it sends each notification through Laravel Go's broadcasting, on the private
+channel `kabinet.users.{id}`, and the bootstrap tells the browser how to connect. Which client connects is
+the frontend's choice (`@kabinet/realtime-pusher`, …); with no client for the transport it polls.
+
+| `BROADCAST_CONNECTION` driver | `bootstrap.notifications.realtime` |
+| --- | --- |
+| `reverb` (Reverb, Soketi, Pusher: any Pusher-protocol server) | `transport: "pusher"`, auth at `/broadcasting/auth` |
+| `log`, `discard` | `null`: the frontend polls |
+
+Laravel Go has no Centrifugo driver, so the Go core has no `centrifugo` transport. The channel's
+authorization is `kabinet.Channels`, served by the framework at `POST /broadcasting/auth`.
+
+## Running the demo
+
+The demo is a small shop: products, categories and suppliers. Start the repo's database with
+`docker compose up -d --wait`, then from `go/demo`:
+
+```sh
+go run . migrate:fresh --seed
+go run .                         # HTTP on 8340
+go run . reverb:start            # Reverb on 8380
+go run . queue:work --sleep=1
+go test ./...
+```
+
+The frontend for it is `js/demo` on port 5302. The Rust demo runs on 8300 and the PHP one on 8310.

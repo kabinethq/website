@@ -4,7 +4,7 @@ layout: home
 hero:
   name: kabinet
   text: Build business applications in Rust, PHP or Go.
-  tagline: Customize everything in Vue. — Experimental, pre-release; no packages are published yet.
+  tagline: Customize everything in Vue. — Experimental, pre-release; nothing is published yet.
   actions:
     - theme: brand
       text: Try the demo
@@ -32,5 +32,5 @@ features:
 
 ::: warning Early and experimental
 kabinet is in active prototyping. APIs, the protocol and package names may change without notice.
-There is nothing to install yet — the [demo](https://demo.kabinethq.com) is the best way to look at it.
+Nothing is published yet: the packages build from source. The [demo](https://demo.kabinethq.com) is the quickest way to look at it.
 :::

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/fields.schema.json",
   "title": "Fields",
-  "description": "The component vocabulary: form fields, table columns and filters, infolist entries. Closed: custom components aren't in the protocol yet.",
+  "description": "The component vocabulary: form fields, table columns and filters, infolist entries. Closed, except that a form field, a column or an entry may name an app's own component (`CustomField`, `CustomColumn`, `CustomEntry`).",
   "$defs": {
     "FieldKey": {
       "title": "FieldKey",
@@ -40,22 +40,32 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "sync_on": {
+          "description": "Record forms (33): fields whose change makes the client ask the server for this field's state (`…/form/sync`). Shown whole to whoever sees the field, even if it names a field hidden from them.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
     "FormField": {
       "title": "FormField",
-      "description": "A field of a record's or an action's form.",
+      "description": "A field of a record's or an action's form: one of the vocabulary, or an app's own component (`CustomField`).",
       "type": "object",
       "required": [
         "component"
       ],
-      "discriminator": {
-        "propertyName": "component"
-      },
       "oneOf": [
         {
           "$ref": "#/$defs/TextInput"
+        },
+        {
+          "$ref": "#/$defs/MarkdownEditor"
         },
         {
           "$ref": "#/$defs/NumberInput"
@@ -71,6 +81,18 @@
         },
         {
           "$ref": "#/$defs/FileInput"
+        },
+        {
+          "$ref": "#/$defs/FileUpload"
+        },
+        {
+          "$ref": "#/$defs/ImageUpload"
+        },
+        {
+          "$ref": "#/$defs/Repeater"
+        },
+        {
+          "$ref": "#/$defs/CustomField"
         }
       ]
     },
@@ -106,6 +128,40 @@
         }
       },
       "additionalProperties": false
+    },
+    "MarkdownEditor": {
+      "title": "MarkdownEditor",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "MarkdownEditor"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "A text field written in Markdown; the value is the Markdown source."
     },
     "NumberInput": {
       "title": "NumberInput",
@@ -279,6 +335,236 @@
       },
       "additionalProperties": false
     },
+    "FileUpload": {
+      "title": "FileUpload",
+      "description": "A record's file: uploaded first (`POST …/fields/{field}/uploads`), then saved as `{ upload }`; `null` removes it. The record's value is the file name.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "FileUpload"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "required": [
+            "accept",
+            "max_size"
+          ],
+          "properties": {
+            "accept": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]+$"
+              }
+            },
+            "max_size": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Bytes."
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ImageUpload": {
+      "title": "ImageUpload",
+      "description": "FileUpload for an image: the server accepts only PNG, JPEG, GIF or WebP bytes and serves it inline.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "ImageUpload"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "required": [
+            "accept",
+            "max_size"
+          ],
+          "properties": {
+            "accept": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]+$"
+              }
+            },
+            "max_size": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Bytes."
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Repeater": {
+      "title": "Repeater",
+      "description": "A list of rows, each a small form of its own `fields`. Its value is `Rows`; a row's error is keyed `key.index.field` (`contacts.0.name`), the list's own as `key`.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "Repeater"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "required": [
+            "fields"
+          ],
+          "properties": {
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/RowField"
+              }
+            },
+            "minItems": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RowField": {
+      "title": "RowField",
+      "description": "A field of a Repeater's row: a plain value, without options from the server, files, rows of its own, or form rules (`visible_when`, `depends_on`, `sync_on`).",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TextInput"
+            },
+            {
+              "$ref": "#/$defs/MarkdownEditor"
+            },
+            {
+              "$ref": "#/$defs/NumberInput"
+            },
+            {
+              "$ref": "#/$defs/Select"
+            },
+            {
+              "$ref": "#/$defs/Toggle"
+            },
+            {
+              "$ref": "#/$defs/CustomField"
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "props": {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "visible_when"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "depends_on"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "sync_on"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "CustomField": {
+      "title": "CustomField",
+      "description": "A field rendered by a component of the app's frontend, named `vendor/Component`, so it never clashes with the vocabulary. The server checks its value by the rules of the field it was built from; `props` carry the common ones and whatever the component needs.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/[A-Z][A-Za-z0-9]*$"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
     "ColumnProps": {
       "title": "ColumnProps",
       "description": "`filter`: the filter shown in this column's header.",
@@ -299,6 +585,11 @@
         "filter": {
           "type": "string",
           "minLength": 1
+        },
+        "width": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(rem|px|%|ch)$",
+          "description": "The column's width as a CSS length; columns without one share what is left."
         }
       }
     },
@@ -309,9 +600,6 @@
       "required": [
         "component"
       ],
-      "discriminator": {
-        "propertyName": "component"
-      },
       "oneOf": [
         {
           "$ref": "#/$defs/TextColumn"
@@ -324,6 +612,9 @@
         },
         {
           "$ref": "#/$defs/BooleanColumn"
+        },
+        {
+          "$ref": "#/$defs/CustomColumn"
         }
       ]
     },
@@ -455,6 +746,35 @@
             }
           ],
           "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "CustomColumn": {
+      "title": "CustomColumn",
+      "description": "A column rendered by a component of the app's frontend, named `vendor/Component`. It gets the value the column it was built from would show, and sorts, searches and sums as that column; `props` carry the common ones and whatever the component needs.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/[A-Z][A-Za-z0-9]*$"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "additionalProperties": true
         }
       },
       "additionalProperties": false
@@ -620,9 +940,6 @@
       "required": [
         "component"
       ],
-      "discriminator": {
-        "propertyName": "component"
-      },
       "oneOf": [
         {
           "$ref": "#/$defs/TextEntry"
@@ -635,6 +952,15 @@
         },
         {
           "$ref": "#/$defs/BooleanEntry"
+        },
+        {
+          "$ref": "#/$defs/FileEntry"
+        },
+        {
+          "$ref": "#/$defs/ImageEntry"
+        },
+        {
+          "$ref": "#/$defs/CustomEntry"
         }
       ]
     },
@@ -753,6 +1079,91 @@
             }
           ],
           "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "FileEntry": {
+      "title": "FileEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "FileEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "A link to the record's file: `GET …/records/{id}/files/{key}`."
+    },
+    "ImageEntry": {
+      "title": "ImageEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "ImageEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "The record's image, shown from `GET …/records/{id}/files/{key}`."
+    },
+    "CustomEntry": {
+      "title": "CustomEntry",
+      "description": "An entry rendered by a component of the app's frontend, named `vendor/Component`. It gets the value the entry it was built from would show; `props` carry the common ones and whatever the component needs. Not built from a file or image entry.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/[A-Z][A-Za-z0-9]*$"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "additionalProperties": true
         }
       },
       "additionalProperties": false

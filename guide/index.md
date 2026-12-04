@@ -52,6 +52,7 @@ needs no rebuild; a custom build is optional.
 ## Next
 
 - [Concepts](./concepts) — resources, pages, actions, runs, notifications.
+- [Frontend](./frontend) — `@kabinet/vue`: mounting the panel, your own components, styling.
 - [Protocol](./protocol) — the JSON contract between backend and frontend.
 - [Backends](/backends/) — Laravel · Rust, PHP, Go; how each declares resources and pages.
 - [Roadmap](./roadmap) — what is proven and what is open.

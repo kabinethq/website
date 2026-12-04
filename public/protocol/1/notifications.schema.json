@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/notifications.schema.json",
   "title": "Notifications",
-  "description": "`GET /panel/notifications`; the realtime event carries one `Notification`.",
+  "description": "`GET /kabinet/notifications`; the realtime event carries one `Notification`.",
   "$defs": {
     "NotificationList": {
       "title": "NotificationList",

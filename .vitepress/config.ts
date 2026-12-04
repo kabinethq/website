@@ -19,6 +19,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/' },
       { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
+      { text: 'Frontend', link: '/guide/frontend' },
       { text: 'Protocol', link: '/guide/protocol' },
       { text: 'Roadmap', link: '/guide/roadmap' },
       { text: 'Demo', link: 'https://demo.kabinethq.com' },
@@ -32,7 +33,8 @@ export default defineConfig({
             { text: 'Introduction', link: '/guide/' },
             { text: 'Concepts', link: '/guide/concepts' },
             { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
-      { text: 'Protocol', link: '/guide/protocol' },
+            { text: 'Frontend', link: '/guide/frontend' },
+            { text: 'Protocol', link: '/guide/protocol' },
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],
         },

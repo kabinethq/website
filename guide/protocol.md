@@ -1,12 +1,18 @@
 # Protocol
 
-The backend and the frontend share nothing but a versioned JSON protocol over HTTP.
-Any backend that speaks it can drive the panel — that is how the Rust, PHP and Go cores stay in parity.
+## Introduction
+
+The backend and the frontend share nothing but a versioned JSON protocol over HTTP. Any backend that speaks it
+can drive the panel: that is how the Rust, PHP and Go backends stay in step.
+
+You only need this page if you write your own frontend, a custom page's API, or a new backend. Apps built from
+resources and pages never touch the protocol directly.
 
 ## Key rules
 
 - **The server sends schema and data, never HTML.** The frontend renders from a closed set of
-  pre-built components.
+  pre-built components, plus the app's own components for form fields, columns and entries,
+  named `vendor/Component` (`CustomField`, `CustomColumn`, `CustomEntry`). The frontend renders only the components it has registered.
 - **Schema, data, state and commands are separate.**
 
   | Part | Contains | Lives |
@@ -21,7 +27,17 @@ Any backend that speaks it can drive the panel — that is how the Rust, PHP and
   is a `404`.
 - **Dates are ISO 8601.** A moment is in UTC with `Z` (`2026-12-03T10:15:30Z`, fractional seconds optional);
   a day is `YYYY-MM-DD`. The frontend shows moments in the user's time zone and days without shifting.
-- **Validation errors:** `422 { message, errors }`, exactly one message per field.
+- **Validation errors:** `422 { message, errors }`, exactly one message per field. A Repeater's row
+  error is keyed `key.index.field` (`contacts.0.name`).
+- **Values are scalars, except a Repeater's:** a list of rows (`Rows`), each a flat object of its fields'
+  values, `[]` when empty, never `null`.
+- **A record is an envelope.** `{ id, values, display?, can, version, trashed? }`: the field values apart from what
+  the server says about the record, so a field may be called anything. A create sends `{ values }`, an update
+  `{ values, version }`, a record action `{ values, version }`.
+- **The server may format a value itself.** A list row and the view page carry `display` (`{ quantity: "Out of
+  stock" }`): text shown instead of the value, by column or entry key. The value stays, for sorting, summaries and
+  custom components. A computed column or entry (no column of its own) is a value like any other, only in rows and
+  the view page; it sorts and filters only by the app's own query.
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.
 - **Sessions, not tokens.** The panel is a same-site SPA: framework session plus CSRF
   (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header).
@@ -46,7 +62,54 @@ response of every core against these files.
 
 Each file's `$id` is its URL on this site: `https://kabinethq.com/protocol/1/<name>.schema.json`.
 
-::: info Version 1, not frozen
-The protocol is at version `1` while kabinet is experimental. Capability negotiation between client
-and server versions is designed but not implemented yet.
-:::
+## Paths
+
+Every route is under a prefix the app chooses; the default, used throughout these docs and the schemas, is
+`/kabinet` (`GET /kabinet/bootstrap`, `GET /kabinet/resources/{resource}/records`, …). The bootstrap doesn't
+carry the prefix: the frontend needs it to ask for the bootstrap, so it is configured on both sides
+(`createKabinet({ base })` in the frontend).
+
+## Realtime
+
+`bootstrap.notifications.realtime` says how new notifications are pushed, by `transport`; `null` means the backend
+has no transport the protocol knows, and the client polls `GET /kabinet/notifications` every `poll` seconds. The
+client polls in any case: a push only makes the list fresh sooner.
+
+```jsonc
+// Pusher protocol (Reverb, Soketi, Pusher)
+{ "transport": "pusher", "key": "app-key", "host": "ws.example.com", "port": 443, "scheme": "https",
+  "authEndpoint": "/broadcasting/auth", "channel": "private-kabinet.users.42", "event": "notification.created" }
+
+// Centrifugo
+{ "transport": "centrifugo", "url": "wss://ws.example.com/connection/websocket", "authEndpoint": "/broadcasting/auth",
+  "channel": "kabinet.users#42", "event": "notification.created" }
+```
+
+- Channels are `kabinet.<what>.<id>`; a transport adds only what it requires: Pusher `private-` in front,
+  Centrifugo `#` before the id (a user-limited channel: Centrifugo itself admits only that user).
+- `authEndpoint` (same origin, session and CSRF) answers as the transport expects: for Pusher, the private
+  channel's signature `{ auth }` for `socket_id` and `channel_name`; for Centrifugo, a connection token `{ token }`
+  (a JWT whose `sub` is the user's key).
+- An event carries one notification. Pusher sends it as the event's data; Centrifugo has no event names, so the
+  publication is the notification with the name in `event`.
+
+## Versions
+
+The protocol has a `major.minor` version; the current one, and the first, is **1.0**. A minor version only adds,
+so a server serves every minor of its major. The schema files above describe 1.0 (`/protocol/1/` holds the
+latest minor of major 1).
+
+- The client sends `X-Kabinet-Protocol: <major>.<minor>` with every request. `GET /kabinet/bootstrap` answers with
+  `protocol: "1.0"`, so a newer client learns what the server lacks.
+- No header (or an empty one) — nothing is checked: curl, scripts and file links work as is.
+- Same major, any minor — a normal answer.
+- Another major, or not a version (`1`, `1.0.0`, `v1.0`) — `426 { message, protocol }`, before sign-in, CSRF and
+  any write. The frontend shows "The panel was updated. Reload the page."
+- When a later minor adds a component, the server will turn it into what an older client knows; schema
+  responses already carry `Vary: X-Kabinet-Protocol` for that.
+
+## Conformance
+
+The suite of HTTP tests in `conformance/` is the executable spec: 165 tests, run against a fresh seed with the
+backend, its realtime server (if any) and one worker. Every response is validated against the JSON Schema. A
+backend declares a protocol version by passing that version's suite.

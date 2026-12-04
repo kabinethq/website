@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kabinethq.com/protocol/1/auth.schema.json",
   "title": "Auth",
-  "description": "The session: `POST /panel/login`, `GET /panel/me`, and the realtime channel's authorization.",
+  "description": "The session: `POST /kabinet/login`, `GET /kabinet/me`, and the realtime transport's authorization.",
   "$defs": {
     "Me": {
       "title": "Me",
-      "description": "The signed-in user (`GET /panel/me`, `POST /panel/login`).",
+      "description": "The signed-in user (`GET /kabinet/me`, `POST /kabinet/login`).",
       "type": "object",
       "required": ["id", "name", "email"],
       "properties": {
@@ -25,6 +25,21 @@
         "auth": { "type": "string", "pattern": "^[^:]+:[0-9a-f]{64}$" }
       },
       "additionalProperties": false
+    },
+    "ConnectionToken": {
+      "title": "ConnectionToken",
+      "description": "A Centrifugo connection token for the signed-in user (`POST {realtime.authEndpoint}`): a JWT (HS256) whose `sub` is the user's key and `exp` its expiry.",
+      "type": "object",
+      "required": ["token"],
+      "properties": {
+        "token": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$" }
+      },
+      "additionalProperties": false
+    },
+    "RealtimeAuth": {
+      "title": "RealtimeAuth",
+      "description": "What `POST {realtime.authEndpoint}` answers: the transport's own authorization.",
+      "oneOf": [{ "$ref": "#/$defs/ChannelAuth" }, { "$ref": "#/$defs/ConnectionToken" }]
     }
   }
 }
