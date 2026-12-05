@@ -29,6 +29,11 @@
         "label": {
           "type": "string"
         },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The screen's heading and the browser tab's name, when it differs from the menu's `label`. Absent: `label`."
+        },
         "can": {
           "$ref": "#/$defs/ResourceAbilities"
         },

@@ -50,6 +50,21 @@ export default defineConfig({
 - `resolve.dedupe: ['vue']` keeps one copy of Vue for your app, the panel and Reka UI.
 - `/broadcasting` is needed only when the backend's realtime auth endpoint lives there (Laravel's default).
 
+## Menu icons
+
+The backend names a menu item's icon (`icon: "truck"`); the frontend draws it from its icon registry, so only the
+icons you register end up in your bundle. Give it [Lucide](https://lucide.dev) icons from `@lucide/icons` (or any
+data in the same shape: `{ name, node }`, the SVG's children as `[tag, attributes]`):
+
+```ts
+import { Package, Truck, Users } from '@lucide/icons'
+
+createKabinet({ icons: [Package, Truck, Users] }).mount('#app')
+```
+
+An unknown name shows no icon. Items with a `group` sit in collapsible groups, nested by the group path. A plugin
+brings its own icons in `icons`; `registerIcons()` and the `Icon` component are exported for your own pages.
+
 ## Realtime notifications
 
 The panel polls the user's notifications. When the backend also pushes them, its bootstrap names the transport
@@ -166,10 +181,10 @@ const notify = ref(true)
 
 | Component | What it is |
 | --- | --- |
-| `Dialog` | A modal (`variant`: `modal`, `drawer`) with `title` and an optional `description`. Open while mounted; emits `close`. Slots: default (with `close`), `header` (next to the title). Focus goes back where it was when it closes. |
+| `Dialog` | A modal (`variant`: `modal`, `drawer`, `palette`) with `title` and an optional `description`. Open while mounted; emits `close`. Slots: default (with `close`), `header` (next to the title). Focus goes back where it was when it closes. |
 | `ConfirmButton` | A destructive button that asks first: `label`, `question`; emits `confirm`. Opens above another dialog. |
 | `Popover` | A button with a popup. Its attributes go to the button; slots: `trigger` (the button's content), default (the popup's). `content-class`, `side`, `align`. |
-| `DropdownMenu`, `MenuItem` | A button with a list of choices. `MenuItem` emits `select`; `danger` marks a destructive one. |
+| `DropdownMenu`, `MenuItem` | A button with a list of choices. `MenuItem` emits `select`; `danger` marks a destructive one, `disabled` one that can't be chosen now. |
 | `Tabs` | One tab per `labels` entry; the default slot renders a tab, given its `index`. A tab mounts on first open and stays mounted. |
 | `Checkbox` | `v-model`: `true`, `false` or `'indeterminate'`. |
 | `Switch` | `v-model`: `true` / `false`; `disabled`. |
@@ -220,6 +235,8 @@ The panel's styles are in CSS `@layer`, so your own CSS wins without `!important
   switcher in the header cycles device → light → dark and keeps the choice in the browser.
 - **Parts and states:** elements carry `data-part` (`label`, `control`, `error`, …) and `data-state`
   (`invalid`, …), so selectors do not depend on markup.
+- **Badges by value:** a badge carries its value (`data-value`), so an app colours its own choices:
+  `[data-part='badge'][data-value='paid'] { background: … }`.
 - **Unsaved changes:** a changed field carries `data-changed` (a dot by its label and a `--panel-changed` border).
   Leaving a form with unsaved changes asks first: a link, closing its dialog, Back, closing the tab.
 
@@ -230,6 +247,65 @@ To change the accent color and round the corners less, set the tokens; to restyl
 :root { --panel-surface: light-dark(#fffdf8, #1b1a17); } /* a token with its own dark value */
 .panel-field [data-part='label'] { text-transform: uppercase; }
 ```
+
+## Layout
+
+- **Header:** the menu toggle and the name, a free zone for plugins (page tabs), then on the right the search, the
+  theme switcher, notifications and the user's menu (sign out).
+  The search opens as a palette over the page, also with Ctrl/⌘ K; ↑ ↓ move, Enter opens the record.
+- **Tables:** a resource's own index keeps its list state in the URL (`?page&per_page&sort&search&filter[…]`),
+  so a reload, a shared link and Back keep it; other tables on a page keep theirs in memory. A row's record actions
+  are those the server lists in `can.actions`; Enter on a focused row opens it, the way the table's `form_mode`
+  says, else its resource's (a modal or drawer keeps that mode in the URL, `&as=drawer`).
+- **Cell edit:** a column with `edit` shows a pencil in its cells (on hover or focus; always on a touch screen) for
+  a user who may update the record and change the field. It opens a popup with the field and the fields that depend
+  on it, as the record is now: a new status shows its required reason, a new category clears its supplier. Enter
+  saves (in a text area it's a new line; in an open list it picks); a problem stays on its field.
+- **Title:** the screen names the browser tab: `Hans Weber · Customers · <your <title>>`. The backend sends data
+  (the record's `title`, a resource's or page's `label`); the panel composes the words. A custom page names itself
+  with `usePageTitle(() => 'March report')`, while it is mounted; the latest mounted wins.
+- **Forms:** a failed save scrolls to the first invalid field and focuses it; a field's error goes once its value
+  changes. Saving says so in a toast (`.panel-toast`), which goes by itself. Leaving a form with unsaved changes
+  (a link, Back, closing its dialog) asks first, in the panel's own dialog.
+
+## Plugins
+
+A plugin adds to the panel itself, not to a schema: `createKabinet({ plugins: [tabs()] })`. It is an object with
+
+- `install(app)`: runs once on the Vue app, as a Vue plugin's would;
+- `layout.main`: a component for the main area instead of its one screen (page tabs show a screen per tab);
+- `icons`: icons it adds to the registry, as `createKabinet({ icons })` takes them;
+- `zones`: components for named places of the shell. `header.start`: right after the name, taking the free width
+  of the header (page tabs put their strip there). `table.cell`: in each cell of a resource's table, after its
+  value; the component gets `schema`, `column` and `record` (a badge, a copy button, a preview).
+
+A screen is a `Screen` over its own `Router`: the screen's URL, title, unsaved forms and named tables. The panel
+has one; a plugin may keep several. Only one is in the address bar: `show(router)` puts it there, `shownRouter` is
+the one there, and Back to an entry of another router shows that one.
+
+- `new Router(url)`; `router.go(url)` (resolves to `false` when the user chose to stay on a form with unsaved
+  changes), `router.title`, `router.changed()`, `router.dispose()`.
+- `router.elsewhere = (url, options) => …`: where moves to another path go instead (a pinned tab opens a new one).
+- `useRouter()`: the router of the screen a component is on; in the header, the one shown.
+- `askToLeave()`: asks "leave without saving?" in the panel's dialog.
+
+### Runtime plugins
+
+A plugin can also be built apart from the panel and installed next to its files, with no rebuild of the panel:
+
+```ts
+createKabinet({ plugins: await loadPlugins('/plugins/plugins.json') }).mount('#app')
+```
+
+- `plugins.json` lists plugin folders, relative to it: `["tabs/"]`. Each folder has the plugin's build and its
+  `plugin.json`: `{ name, vue, module: { file, integrity }, styles: [{ file, integrity }] }`.
+- The module's default export is the plugin. It imports `vue`, `@kabinet/vue` and `@kabinet/api` by name and gets
+  the panel's own copies (an import map); its build leaves them external.
+- `vue` is the exact Vue version it was built for: compiled Vapor templates use Vue's internals, so another version
+  is refused.
+- A plugin that fails to load (a wrong version, a file that doesn't match its `integrity`) is left out with an error
+  in the console; the panel works without it.
+- Needs a browser that takes several import maps: Chrome 133+, Safari 18.4+.
 
 ## Protocol version
 

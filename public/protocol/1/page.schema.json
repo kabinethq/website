@@ -25,6 +25,11 @@
         "label": {
           "type": "string"
         },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The screen's heading and the browser tab's name, when it differs from the menu's `label`. Absent: `label`."
+        },
         "layout": {
           "$ref": "#/$defs/Layout"
         }
@@ -184,7 +189,7 @@
     },
     "TableBlock": {
       "title": "TableBlock",
-      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key.",
+      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key. `form_mode`: how a record opened from it shows (its view, its form, + New), over the resource's own: a list opening pages, its relation manager drawers.",
       "type": "object",
       "required": [
         "type",
@@ -235,6 +240,9 @@
         "record_filter": {
           "type": "string",
           "minLength": 1
+        },
+        "form_mode": {
+          "$ref": "resource.schema.json#/$defs/FormMode"
         }
       },
       "additionalProperties": false,
@@ -339,6 +347,16 @@
         },
         "label": {
           "type": "string"
+        },
+        "prefix": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shown before each number of the card (`€`), with no space added."
+        },
+        "suffix": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shown after each number of the card (` pcs`, `%`), with no space added."
         },
         "ranges": {
           "type": "array",

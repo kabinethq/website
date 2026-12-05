@@ -40,6 +40,7 @@
     },
     "MenuItem": {
       "title": "MenuItem",
+      "description": "A resource or page in the menu, in the order the backend lists it.",
       "type": "object",
       "required": [
         "name",
@@ -52,6 +53,20 @@
         },
         "label": {
           "type": "string"
+        },
+        "group": {
+          "description": "The groups it sits in, outermost first, by label: items with the same path share their groups, which keep the order of their first item. Absent: at the top.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "icon": {
+          "description": "An icon's name in the frontend's registry (Lucide's names for the built-in set). An unknown name shows no icon.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

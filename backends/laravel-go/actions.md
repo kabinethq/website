@@ -52,9 +52,26 @@ func restockEmpty(ctx context.Context, _ *models.User, products *model.Builder[m
 | `Confirm`, `Destructive` | ask before running; show a danger button |
 | `Authorize(ability)` | who may run it at all; others don't see it and get `403` |
 | `Policy(func(*M) auth.Ability[U])` | the per-record check; default is the resource's `CanUpdate` |
+| `Visible(func(*M) bool)` | offer it only on records in this state, such as paid orders; others get `403` |
 
 A bulk action answers with `{ total, succeeded, failed, failures }`. Each record is authorized on its own
 and runs in its own transaction, so one refused record doesn't stop the others.
+
+Each record says which record actions this user may run on it now, in `can.actions` (`["ship"]`): the
+panel runs every check the action's endpoint does — `Authorize`, the record's state, `Visible`, the policy — so
+the frontend shows only buttons that work. A resource without record actions writes no `can.actions`.
+`Visible` is for the record's state, so the handler needn't check it again:
+
+```go
+kabinet.RecordAction("ship", ship).Authorize(models.CanManageSales).
+	Visible(func(order *models.Order) bool { return order.Status == models.Paid })
+```
+
+Running it on another record is `403 {"message": "This action is not available for this record."}`, before
+the handler.
+
+A deleted record (`SoftDeletes`) runs no record action, not even one that only reads it: running one is
+`409 {"message": "This record is deleted."}`, and the record has no `can.actions`. Restore it first.
 
 ::: tip
 An action that only reads its record (a label, a report) should use `.Policy(models.CanViewProduct)`, so

@@ -31,13 +31,28 @@ resources and pages never touch the protocol directly.
   error is keyed `key.index.field` (`contacts.0.name`).
 - **Values are scalars, except a Repeater's:** a list of rows (`Rows`), each a flat object of its fields'
   values, `[]` when empty, never `null`.
-- **A record is an envelope.** `{ id, values, display?, can, version, trashed? }`: the field values apart from what
-  the server says about the record, so a field may be called anything. A create sends `{ values }`, an update
-  `{ values, version }`, a record action `{ values, version }`.
+- **A record is an envelope.** `{ id, title?, values, display?, can, version, trashed? }`: the field values apart
+  from what the server says about the record, so a field may be called anything. `title` is the record's title, as
+  global search shows it. A create sends `{ values }`, an update `{ values, version }`, a record action
+  `{ values, version }`.
+- **`can` is per record.** `update` and `delete`; a deleted record also `restore` and `force_delete`. When the
+  resource has record actions, `can.actions` lists those this user may run on this record now (`["ship"]` only for
+  a paid order); the client hides the rest, and running one not listed is `403`.
 - **The server may format a value itself.** A list row and the view page carry `display` (`{ quantity: "Out of
   stock" }`): text shown instead of the value, by column or entry key. The value stays, for sorting, summaries and
   custom components. A computed column or entry (no column of its own) is a value like any other, only in rows and
   the view page; it sorts and filters only by the app's own query.
+- **A cell can edit a form field.** A column's `edit` names a field of the resource's form (`edit: "category_id"`
+  on the category column). The client edits it with the fields that read it (`depends_on`, `visible_when`,
+  `sync_on`), from the record as it is now, and saves them as an ordinary update; nothing new on the server.
+- **The server sends words, not headings.** A page and a resource have a menu `label`; an optional `title` is their
+  screen's heading and browser tab when it differs (`label: "Sales"`, `title: "Sales overview"`). A record screen is
+  named by the record's `title`; the client adds its own words ("Edit", "New").
+- **The menu is grouped by path.** A menu item's optional `group` is the labels of the groups it sits in, outermost
+  first (`["Inventory", "Partners"]`); items with the same path share their groups, in the order of their first item.
+  Its optional `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
+- **A table may open records its own way.** A table block's `form_mode` (`page`, `modal`, `drawer`) beats the
+  resource's for the records it opens, their form and its "+ New": a list opening pages, a relation manager drawers.
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.
 - **Sessions, not tokens.** The panel is a same-site SPA: framework session plus CSRF
   (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header).

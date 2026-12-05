@@ -20,6 +20,12 @@ class OverviewPage extends Page
 
     public const LABEL = 'Overview';
 
+    public const TITLE = 'Shop overview';   // the heading and browser tab; LABEL when absent
+
+    public const GROUP = ['Sales'];         // optional: menu groups, outermost first
+
+    public const ICON = 'chart-line';       // optional: an icon's name in the frontend's registry
+
     public function layout(): array
     {
         return [
@@ -123,7 +129,8 @@ public function metrics(): array
 | `TrendMetric` | records per day of the range |
 
 `ranges()` takes days and labels and counts by `created_at`; pass another column as its second argument.
-`refresh()` reloads the card every N seconds. Metric names are global across the panel.
+`refresh()` reloads the card every N seconds; `prefix('€')` and `suffix(' pcs')` are shown around each of its
+numbers, with no space added. Metric names are global across the panel.
 
 To put metrics on a page, refer to them by name:
 

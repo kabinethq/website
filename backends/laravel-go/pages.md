@@ -34,6 +34,10 @@ func Overview() *kabinet.Page {
 var Panel = kabinet.New(Products(), Suppliers(), Categories()).WithPages(Overview())
 ```
 
+The label is the menu entry and, by default, the page's heading and browser tab. Set `Title` when those should
+say more, such as `Label: "Sales", Title: "Sales overview"`. `Group` puts it in menu groups (outermost first,
+`[]string{"Sales"}`) and `Icon` names an icon in the frontend's registry (`"chart-line"`).
+
 To limit the whole page to some users, set `Authorize`. Others don't see it in the menu:
 
 ```go
@@ -105,7 +109,7 @@ Metrics: []*kabinet.Metric[models.Product]{
 	kabinet.TrendMetric[models.Product]("products_per_day", "created_at", 7, 14).Label("New products per day"),
 	// Options:
 	kabinet.ProgressMetric("stock_goal", 100, totalQuantity).Label("Stock goal").Authorize(stock),
-	kabinet.ValueMetric("stock_value", stockValue).Label("Stock value").Refresh(30),
+	kabinet.ValueMetric("stock_value", stockValue).Label("Stock value").Prefix("€").Refresh(30),
 },
 
 func count(ctx context.Context, products *model.Builder[models.Product]) (int, error) {
@@ -119,6 +123,9 @@ func count(ctx context.Context, products *model.Builder[models.Product]) (int, e
 | `ProgressMetric` | a number towards a target |
 | `PartitionMetric` | a count per value of an enum column |
 | `TrendMetric` | a count per day over the last N days |
+
+`Prefix` and `Suffix` are shown around each number of the card as they are, with no space added: `Prefix("€")`,
+`Suffix(" pcs")`.
 
 Then place them on a page by name:
 

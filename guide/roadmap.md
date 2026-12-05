@@ -51,5 +51,7 @@ specified as a protocol conformance suite first, and then implemented on all thr
 
 ## License
 
-The core will be open source under a dual license (copyleft + commercial); the exact copyleft
-license is chosen before the first release. Plugin authors choose their own license.
+The core is MIT: the protocol, the frontend and every backend, free for any use, commercial included. It covers a
+complete admin panel: CRUD, queued actions, notifications and realtime, global search, form sync, basic metrics and
+dashboards. kabinet Pro adds separate packages on top: import and export, page tabs, audit log, a role manager, SSO.
+Contributions to the core are MIT with a DCO sign-off. Plugin authors choose their own license.

@@ -26,7 +26,7 @@ UI                      standard components · your own components and pages
 ```
 
 - **Three cores in parity.** The backend exists for [Laravel Rust](https://crates.io/crates/laravel-rust),
-  Laravel PHP (Laravel 13+, PHP 8.3+) and Laravel Go. They pass the same protocol conformance suite,
+  Laravel PHP (Laravel 9.52+, PHP 8.3+) and Laravel Go. They pass the same protocol conformance suite,
   so the frontend does not know — or care — which one it talks to.
 - **API only.** The server never renders HTML. It returns JSON: schemas, records, results.
 - **One frontend.** Vue 3.6 Vapor first; regular Vue components work through interop.

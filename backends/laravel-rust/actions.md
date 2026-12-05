@@ -56,6 +56,19 @@ Every action is checked on the server before the record is even looked up:
   and running it is a `403`.
 - Each record also needs an ability from the resource's `authorize`: `Update` by default, or the one
   `.requires(Ability::View)` names.
+- `.visible(rule)` offers a record action only on records for which the rule holds, as they are now:
+
+  ```rust
+  Action::record("ship", ship).visible(|order: &Order| order.status == OrderStatus::Paid)
+  ```
+
+  On any other record, running it is `403 { "message": "This action is not available for this record." }`
+  before the handler runs. Only record actions take it.
+
+Each record says which of its record actions the user may run now, by everything above: `can.actions`, in the
+order of `actions()`, such as `["ship"]` on a paid order and `[]` on the rest. The UI shows only those. It is
+there when the resource has record actions. A deleted record has none: it takes no record action, not even one
+that only `requires(Ability::View)`, and running one is `409 { "message": "This record is deleted." }`.
 
 A bulk action checks each record on its own. A record that is refused or fails doesn't stop the others;
 the answer counts them:
@@ -167,7 +180,7 @@ async fn label(_: User, product: Product, _: NoValues) -> laravel::Result<File> 
 }
 ```
 
-A record action answers with the record as it is now (`{ id, values, can, version, … }`), with the effect
+A record action answers with the record as it is now (`{ id, title, values, can, version, … }`), with the effect
 under `effect` beside them. If the action
 deleted the record, the answer is `{ "effect": { "type": "deleted" } }`. Bulk actions answer with counts,
 not effects.

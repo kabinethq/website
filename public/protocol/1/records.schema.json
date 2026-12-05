@@ -6,7 +6,7 @@
   "$defs": {
     "RecordFields": {
       "title": "RecordFields",
-      "description": "What every record has: its key, its field values, `version`, `can`, and, when soft-deleted, `trashed`; a list row and the view page also `display` when the server formats a value.",
+      "description": "What every record has: its key, its field values, `version`, `can`, and, when soft-deleted, `trashed`; `title` when the resource has a title attribute; a list row and the view page also `display` when the server formats a value.",
       "type": "object",
       "required": [
         "id",
@@ -17,6 +17,10 @@
       "properties": {
         "id": {
           "$ref": "common.schema.json#/$defs/Key"
+        },
+        "title": {
+          "type": "string",
+          "description": "The record's title, as global search shows it (the resource's title attribute). Written when the resource has one."
         },
         "values": {
           "$ref": "#/$defs/Values"
@@ -120,6 +124,15 @@
         },
         "delete": {
           "type": "boolean"
+        },
+        "actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The record actions (`target: record`) this user may run on this record now, by name. Written when the resource has record actions; the client hides the others, and running one not listed is refused (403)."
         }
       },
       "additionalProperties": false

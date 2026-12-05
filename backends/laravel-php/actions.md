@@ -59,6 +59,7 @@ The options read the same on every kind:
 | `destructive()` | shows it red |
 | `authorize(fn (User $user) => …)` | who may run it at all; others don't see it |
 | `ability('view')` | the policy ability checked per record; `update` by default |
+| `visible(fn (Product $product) => …)` | record actions only: which records it is for now |
 
 To refuse one record with a message the user sees, abort with a 4xx status in the handler:
 
@@ -70,9 +71,38 @@ Action::record('discard', function ($user, Product $product) {
 ```
 
 ::: tip
-`bulkDeletes()`, `exports()` and `imports()` on the resource add the built-in delete, export (CSV / XLSX)
-and import actions. Each returns who may use it, or `null` for none.
+`bulkDeletes()` on the resource adds the built-in bulk delete; it returns who may use it, or `null` for none.
+Export and import (CSV / XLSX) come with the kabinet Pro package `kabinet/import-export`: add their actions after
+the built-in ones.
+
+```php
+use Kabinet\ImportExport\{Export, Import};
+
+public function allActions(): array
+{
+    return [
+        ...parent::allActions(),
+        Export::action($this)->authorize(fn (User $user) => $user->can('export', Product::class)),
+        Import::action($this, fn (User $user) => $user->isEditor()),
+    ];
+}
+```
 :::
+
+When an action only makes sense for some records, say which with `visible()`. It gets the record; for the
+others the button is gone, and running it anyway is refused with a 403 before your handler runs, so the handler
+no longer checks the state itself:
+
+```php
+Action::record('ship', function ($user, Order $order) {
+    $order->status = OrderStatus::Shipped;
+    $order->save();
+})->visible(fn (Order $order) => $order->status === OrderStatus::Paid),
+```
+
+Each record tells the client which of its record actions this user may run on it now, as `can.actions`
+(`["ship"]` only for a paid order): who may run the action at all (`authorize`), the per-record policy ability
+(`ability`), that the record isn't in the trash, and `visible()`.
 
 ## Action forms
 
@@ -148,7 +178,7 @@ Action::record('replicate', function ($user, Product $product, array $values) {
 | `Effect::modal('Stock', 'KeyValue', ['items' => …])` | shows a frontend component in a dialog |
 | `Effect::event('prices.announced', [...])` | passes an event to your custom components |
 
-A record action answers with the record's envelope (`{ id, values, can, version }`) and its effect
+A record action answers with the record's envelope (`{ id, title, values, can, version }`) and its effect
 under `effect`; a standalone one answers `{ effect }`. If the handler deleted its record, the answer is a `deleted` effect and the UI leaves the page.
 
 ::: tip

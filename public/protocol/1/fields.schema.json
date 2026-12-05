@@ -567,7 +567,7 @@
     },
     "ColumnProps": {
       "title": "ColumnProps",
-      "description": "`filter`: the filter shown in this column's header.",
+      "description": "`filter`: the filter shown in this column's header. `edit`: the form field a cell changes, with the fields that depend on it (`depends_on`, `visible_when`, `sync_on`); shown to a user who may update the record and change that field.",
       "type": "object",
       "required": [
         "label"
@@ -583,6 +583,10 @@
           "const": true
         },
         "filter": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edit": {
           "type": "string",
           "minLength": 1
         },
@@ -960,6 +964,9 @@
           "$ref": "#/$defs/ImageEntry"
         },
         {
+          "$ref": "#/$defs/TableEntry"
+        },
+        {
           "$ref": "#/$defs/CustomEntry"
         }
       ]
@@ -1279,6 +1286,68 @@
           "type": "string"
         }
       }
+    },
+    "RowEntry": {
+      "title": "RowEntry",
+      "description": "An entry of a TableEntry's row: a plain value of the row, by its key.",
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextEntry"
+        },
+        {
+          "$ref": "#/$defs/NumberEntry"
+        },
+        {
+          "$ref": "#/$defs/BadgeEntry"
+        },
+        {
+          "$ref": "#/$defs/BooleanEntry"
+        }
+      ]
+    },
+    "TableEntry": {
+      "title": "TableEntry",
+      "description": "A Repeater's rows on the view page, as a small table: one column per `entries` item, keyed by the row's keys. Its value is `Rows`, `[]` when empty.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "TableEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "required": [
+            "entries"
+          ],
+          "properties": {
+            "entries": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/RowEntry"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

@@ -37,8 +37,11 @@ Then pass it to `kabinet.New`. Other options of `Resource`:
 
 | Field | Meaning |
 | --- | --- |
+| `Title` | the heading and browser tab, when they should differ from the menu's `Label` |
 | `Infolist` | entries of a read-only view page; without it a row opens the form |
 | `Presets` | columns set on create from the user (team, author), never from input |
+| `Group` | the menu groups it sits in, outermost first: `[]string{"Inventory", "Partners"}` |
+| `Icon` | an icon's name in the frontend's registry (Lucide names), such as `"truck"` |
 | `FormMode` | `kabinet.FormPage` (default), `kabinet.FormModal` or `kabinet.FormDrawer` |
 | `SoftDeletes` | deleted records go to the trash; with `CanRestore` and `CanForceDelete` |
 | `BulkDelete` | an ability that offers bulk delete (and restore, force delete) |
@@ -143,6 +146,21 @@ column, and every row has each field's key, in order; a save keeps only those ke
 would check them: an error is keyed `contacts.1.name`. A row field is a `TextInput`, `MarkdownEditor`,
 `NumberInput`, `Select` or `Toggle` with no `Visible`, `ReadOnly`, `Unique`, `Sync`, `Default`, `DependsOn` or
 `VisibleWhen`, and its key is a JSON name of the row type: anything else panics.
+
+On the view page, `TableEntry` shows the rows as a small table, one plain entry (`TextEntry`, `NumberEntry`,
+`BadgeEntry`, `BooleanEntry`) per row key. Its value is the rows, `[]` when there are none, and it is hidden from
+whoever the Repeater is hidden from:
+
+```go
+kabinet.TableEntry("contacts",
+	kabinet.TextEntry("name").Label("Name"),
+	kabinet.TextEntry("phone").Label("Phone"),
+	kabinet.BooleanEntry("primary").Label("Primary"),
+).Label("Contacts"),
+```
+
+It must name a Repeater of the form, with at least one entry, each on a key of its rows; a row entry has no
+`Computed`, `Display` or `Component`: anything else panics.
 
 ### Your own component
 
@@ -288,13 +306,17 @@ To put a filter in a column's header instead of the filter bar, name it on the c
 kabinet.BadgeColumn[models.ProductStatus]("status").Label("Status").Filter("status"),
 ```
 
+`Edit(key)`: the user can change the form field `key` from the cell (a pencil opens it with the fields that
+depend on it).
+
 Any filter may take `Query(fn)` to narrow the records by your own condition instead of `where key …`. The filter
 still checks the value first, then `fn` gets it: a `bool`, an option's value, a related key, or a `kabinet.Range`
 (`Min`, `Max`, each `*int64`). The condition is grouped, so an `OR` in it stays inside the user's scope. See
 Computed columns.
 
 The table's search box searches every `Searchable()` column. Global search, across resources, covers
-every resource with a `SearchTitle`.
+every resource with a `SearchTitle`. That column is also the record's `title`, on every record the panel
+answers with (rows, the form, the view page), to users who see the column.
 
 ## Access
 
@@ -375,6 +397,10 @@ Pages: kabinet.Pages{
 	},
 },
 ```
+
+A table may open its records differently from the resource's `FormMode`: `FormMode` on the block applies to the
+records it opens, their edit form and its **+ New**. Orders can open as pages from their own list and in a drawer
+from a customer's page: `kabinet.TableBlock("orders").RecordFilter("customer_id").FormMode(kabinet.FormDrawer)`.
 
 ::: tip
 Keys are strings in the protocol whatever the column type: the demo's suppliers use UUIDs.

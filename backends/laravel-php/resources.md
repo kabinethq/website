@@ -21,6 +21,9 @@ class SupplierResource extends Resource
     public const MODEL = Supplier::class;
     public const NAME = 'suppliers';        // used in URLs: /kabinet/resources/suppliers/…
     public const LABEL = 'Suppliers';       // the menu entry
+    public const TITLE = 'All suppliers';   // optional: the screen's heading and browser tab, LABEL when absent
+    public const GROUP = ['Inventory', 'Partners']; // optional: the menu groups it sits in, outermost first
+    public const ICON = 'truck';            // optional: an icon's name in the frontend's registry (Lucide names)
     public const FORM_MODE = 'modal';       // page (default), modal or drawer
     public const SEARCH_TITLE = 'name';     // a table column: adds the resource to global search
 
@@ -61,7 +64,7 @@ Everything else is optional:
 | `infolist()` | the view page's entries; without it a record opens in its form |
 | `actions()` | the resource's [actions](./actions) |
 | `metrics()` | numbers for [dashboard blocks](./pages#metrics) |
-| `bulkDeletes()`, `exports()`, `imports()` | who may use the built-in bulk delete, export and import |
+| `bulkDeletes()` | who may use the built-in bulk delete |
 | `pages()` | the resource's own screens, as [block trees](./pages) |
 
 ::: tip
@@ -134,6 +137,20 @@ is keyed `contacts.1.name`. A row field is a `TextInput`, `MarkdownEditor`, `Num
 with no `visible`, `readonly`, `unique`, `sync`, `default`, `dependsOn` or `visibleWhen`: anything else throws
 when the panel boots.
 
+On the view page, a `TableEntry` shows the rows as a small table, one column per entry, keyed by the
+row's keys:
+
+```php
+TableEntry::make('contacts')->label('Contacts')->entries([
+    TextEntry::make('name')->label('Name'),
+    TextEntry::make('phone')->label('Phone'),
+    BooleanEntry::make('primary')->label('Primary'),
+]),
+```
+
+Its value is the rows with those keys only, `[]` when there are none. A row entry is a `TextEntry`,
+`NumberEntry`, `BadgeEntry` or `BooleanEntry`; it is hidden with the repeater field, like any entry.
+
 ### Your own component
 
 A field can be rendered by a component of your frontend instead of the built-in one. Name it
@@ -184,7 +201,8 @@ public function table(): Table
 ```
 
 Columns: `TextColumn`, `NumberColumn`, `BadgeColumn`, `BooleanColumn`. `filter('status')` puts that filter
-in the column's header instead of the filter bar.
+in the column's header instead of the filter bar. `edit('status')`: the user can change the form field `status`
+from the cell (a pencil opens it with the fields that depend on it).
 
 ### Display
 
@@ -258,7 +276,8 @@ can't widen the user's scope.
 
 The search box looks in every `searchable()` column, relation columns such as `category.name` included.
 Global search uses the same search and shows `SEARCH_TITLE` and `SEARCH_SUBTITLE` for up to five records
-per resource.
+per resource. The same `SEARCH_TITLE` column is every record's `title` (list rows, the form, the view page), when
+the user sees it.
 
 ## Access
 
@@ -344,6 +363,14 @@ public function pages(): array
         Block::tabs([Block::tab('Products', [Block::table(ProductResource::NAME, recordFilter: 'category_id')])]),
     ]];
 }
+```
+
+A table may open its records differently from the resource's `FORM_MODE`: `formMode` (`page`, `modal` or
+`drawer`) applies to the records it opens, their edit form and its **+ New**. Orders can open as pages from their
+own list and in a drawer from a customer's page:
+
+```php
+Block::tabs([Block::tab('Orders', [Block::table(OrderResource::NAME, recordFilter: 'customer_id', formMode: 'drawer')])]),
 ```
 
 For two tables side by side, where picking a row in one filters the other, see [Pages](./pages).

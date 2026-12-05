@@ -19,6 +19,11 @@ pub struct OverviewPage;
 impl Page for OverviewPage {
     const NAME: &'static str = "overview";
     const LABEL: &'static str = "Overview";
+    // Optional: the heading and browser tab, when they differ from the menu's label.
+    const TITLE: Option<&'static str> = Some("Catalogue overview");
+    // Optional: menu groups (outermost first) and an icon's name in the frontend's registry.
+    const GROUP: &'static [&'static str] = &["Catalogue"];
+    const ICON: Option<&'static str> = Some("layout-dashboard");
     type User = User;
 
     fn layout() -> Vec<Block> {
@@ -119,6 +124,7 @@ pub fn stock_value() -> Metric<ProductResource> {
         Ok(products.sum(db::raw!("quantity * price")).await?.unwrap_or(0))
     })
     // Options.
+    .prefix("€")
     .refresh(30)
     .authorize(|user: &User| user.role != Role::Viewer)
 }
@@ -132,7 +138,8 @@ pub fn stock_value() -> Metric<ProductResource> {
 | `Metric::trend(name, label, aggregate)` | a number per day; needs `.ranges(…)` |
 
 The aggregate returns any number: an integer, or an `f64` such as a revenue to the cent. For a count, pass
-`kabinet::metric::count` as the aggregate. Ranges count by a date column:
+`kabinet::metric::count` as the aggregate. `.prefix("€")` and `.suffix(" pcs")` are shown before and after each
+number of the card, with no space added. Ranges count by a date column:
 
 ```rust
 Metric::trend("products_per_day", "New products per day", metric::count).ranges(Product::created_at, &[7, 14])

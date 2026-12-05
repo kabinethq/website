@@ -7,9 +7,9 @@ repository and may change.
 
 | | |
 | --- | --- |
-| Framework | Laravel 13+ |
+| Framework | Laravel 9.52+ |
 | ORM | Eloquent |
-| Requires | PHP 8.3+, Laravel 13+ |
+| Requires | PHP 8.3+, Laravel 9.52 – 13 |
 | Protocol | version 1.0, passes the conformance suite |
 
 ## Introduction

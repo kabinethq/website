@@ -53,7 +53,8 @@ A bulk action can run on a selection or on **all records** matching the list's f
 An action's result can carry **effects**: refresh the table, open a record, download a file, show a modal,
 or send an event to your own components.
 
-Import and export (CSV / XLSX) are built-in standalone actions.
+Import and export (CSV / XLSX) are standalone actions from kabinet Pro (`kabinet/import-export` on PHP; the Rust
+and Go cores still ship them built in).
 
 ## Runs
 

@@ -15,7 +15,7 @@ hero:
 
 features:
   - title: Three backend cores in parity
-    details: Laravel Rust, Laravel PHP (Laravel 13+, PHP 8.3+) and Laravel Go implement the same panel. One shared conformance suite keeps them in step.
+    details: Laravel Rust, Laravel PHP (Laravel 9.52+, PHP 8.3+) and Laravel Go implement the same panel. One shared conformance suite keeps them in step.
   - title: A versioned JSON protocol
     details: The server sends schema and data, never HTML. The protocol is described in JSON Schema and every core is checked against it.
     link: /guide/protocol

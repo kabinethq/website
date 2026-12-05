@@ -49,13 +49,16 @@ The other items of `Resource` are optional:
 
 | Item | Default | What it does |
 | --- | --- | --- |
+| `TITLE` | `None` | the resource's heading and browser tab, when they differ from `LABEL` (the menu's) |
+| `GROUP` | `&[]` | the menu groups it sits in, outermost first: `&["Inventory", "Partners"]` |
+| `ICON` | `None` | an icon's name in the frontend's registry (Lucide names), such as `Some("truck")` |
 | `FORM_MODE` | `FormMode::Page` | open create and edit on a page, in a `Modal` or in a `Drawer` |
 | `presets()` | none | columns the server fills on create, such as the user's team |
 | `infolist()` | `None` | a read-only view page |
 | `actions()` | none | see [Actions](./actions) |
 | `bulk_delete()` | `None` | `Some(rule)` adds a bulk delete for the users the rule allows |
 | `export()` / `import()` | off | built-in CSV and XLSX export and import |
-| `search_title()` / `search_subtitle()` | `None` | what global search shows for a record |
+| `search_title()` / `search_subtitle()` | `None` | what global search shows for a record; the title is also the record's `title` |
 | `pages()` | list and form | the resource's own screens, see [Pages](./pages) |
 
 A preset keeps a column out of the user's hands. Here every new category lands in the user's team:
@@ -242,6 +245,20 @@ Relationship columns, columns with a `component`, and infolist entries take `dis
 
 ### Computed columns
 
+A Repeater's rows show on the view page as a `TableEntry`: one value per row key, each a `TextEntry`,
+`NumberEntry`, `BooleanEntry` or `BadgeEntry` made with `key`. Its value is the rows, `[]` when there are none.
+It hides with the Repeater field, and takes `visible` of its own:
+
+```rust
+.entry(
+    TableEntry::new(Order::lines)
+        .label("Lines")
+        .entry(TextEntry::key("product").label("Product"))
+        .entry(NumberEntry::key("quantity").label("Quantity"))
+        .entry(BadgeEntry::key::<Unit>("unit").label("Unit")),
+)
+```
+
 A computed column has no column in the database: its closure works the value out per record.
 
 ```rust
@@ -322,6 +339,9 @@ To put a filter in a column's header instead of the filter bar, name it on the c
 .column(BadgeColumn::new(Product::status).label("Status").filter("status"))
 ```
 
+`edit(key)`: the user can change the form field `key` from the cell (a pencil opens it with the fields that
+depend on it).
+
 The search box covers every column marked `.searchable()`, the related title included. Global search
 across resources shows the table columns whose keys you return from `search_title()` and
 `search_subtitle()`, a related title too:
@@ -338,6 +358,10 @@ fn search_subtitle() -> Option<&'static str> {
 
 A key that isn't a column of the table fails the panel's check at startup. A column hidden from the user
 leaves its title or subtitle out of their hits.
+
+The title is also every record's `title` in the API (a list row, the record, its view page), so the UI can
+name it, such as in a breadcrumb or a confirm dialog. Without `search_title()`, or with its column hidden from
+the user, records have no `title`.
 
 ## Access
 
@@ -421,7 +445,7 @@ fn supplier() -> Relationship<Product, SupplierResource, Option<Uuid>> {
 ```
 
 The other direction, a category's products, is a relation manager: a table limited to the parent record.
-Put it on the parent's edit page:
+Put it on the parent's edit page, or its view page (below the infolist):
 
 ```rust
 // In `impl Resource for CategoryResource`.
@@ -430,6 +454,10 @@ fn pages() -> ResourcePages {
     ResourcePages { edit: vec![Block::form(Self::NAME), Block::tabs([("Products", vec![products])])], ..ResourcePages::new(Self::NAME) }
 }
 ```
+
+A table may open its records differently from the resource's `FORM_MODE`: `form_mode` applies to the records it
+opens, their edit form and its **+ New**. Orders can open as pages from their own list and in a drawer from a
+customer's page: `Block::table(OrderResource::NAME).record_filter("customer_id").form_mode(FormMode::Drawer)`.
 
 ::: tip
 On the wire, every key is an opaque string, whether the column is an integer or a UUID.
