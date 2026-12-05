@@ -65,12 +65,13 @@ pub fn configure() -> ApplicationBuilder {
 }
 ```
 
-The panel lists your resources, pages and metrics. `checked()` stops the app at startup if a page names
-a resource, action or filter that doesn't exist:
+The panel lists your resources, pages and metrics, and says who may sign in. `checked()` stops the app at
+startup if a page names a resource, action or filter that doesn't exist:
 
 ```rust
 pub fn panel() -> Panel {
     Panel::new()
+        .allow(|user: &User| user.is_staff)
         .resource::<ProductResource>()
         .resource::<SupplierResource>()
         .resource::<CategoryResource>()
@@ -78,6 +79,9 @@ pub fn panel() -> Panel {
         .checked()
 }
 ```
+
+Your `users` table may hold customers as well as staff, so `allow()` is required: it is checked at sign-in
+and on every request after it (see [Who may sign in](#who-may-sign-in)).
 
 What `configure` sets up (the app's own `with_config` runs after it, so it can change any of it):
 
@@ -87,6 +91,7 @@ What `configure` sets up (the app's own `with_config` runs after it, so it can c
 | Routes | every `/kabinet/*` route, including login, `me` and logout, in the `web` group under the app's prefix; `GET /kabinet/csrf-cookie` for the SPA |
 | Sessions | `Driver::Database`, so logout is final: a copied cookie stops working. Locally a fresh app key per process; elsewhere set `APP_KEY` |
 | `kabinet::CheckProtocol` | global: answers `426` to a client of another protocol major (`X-Kabinet-Protocol`), before the session and CSRF check |
+| `kabinet:prune-uploads` | a command, scheduled daily: deletes uploads no save took within a day. Run the scheduler (`schedule:work`, or `schedule:run` from cron) |
 | `lease::ShortLease` | the `database` queue driver with a 5-second lease, so a job of a worker that died comes back quickly |
 | Broadcasting | optional: notifications go out through the framework's broadcasting (see [Realtime](#realtime)). Without it, the frontend polls |
 
@@ -158,6 +163,67 @@ Laravel Rust's broadcasting has Reverb only, so there is no `centrifugo` transpo
 The frontend picks the client: it registers the transports it ships (`@kabinet/realtime-pusher`, …) and
 connects with the one the bootstrap names. Reverb itself is the framework's: set up `config.reverb` and a
 `reverb` broadcasting connection, and run `reverb:start`.
+
+## Security
+
+The panel is an API: every request is checked on the server, whatever the frontend shows or hides.
+
+### Who may sign in
+
+`Panel::allow` decides who may use the panel at all:
+
+- At sign-in, a user it refuses gets the same `422` as a wrong password, so the form doesn't tell who is staff.
+- A signed-in user it stops allowing (you changed their role) gets a `403` on every route after that:
+  `bootstrap`, `me` and the rest, plugin routes too.
+
+::: warning
+Without `allow()` nobody can sign in: sign-in answers a `500` and the log names the missing rule. A
+forgotten rule must not open the panel to every user in the table.
+:::
+
+Routes you add under the prefix get nothing from the panel: put them behind `Authenticate` and
+`kabinet::panel::AllowedUser`, as `kabinet-audit` does.
+
+### Login throttling
+
+Only failed attempts count: 5 a minute for one email from one address, and 30 a minute from one address
+across all emails, against password spraying. The email is compared in ASCII, so `ánn@` and `ann@` share
+a counter, as an accent-insensitive collation would find the same user for both. A success clears only
+the email's counter. Past either limit the answer is a `429`.
+
+### Policy scopes
+
+A resource's `scope` is one condition of the query: the query builder groups an `OR` inside it
+(`db::any`) in parentheses, so it can't swallow the search, filters and keys the panel adds after it.
+
+### Limits
+
+| What | Limit |
+| --- | --- |
+| Rows per page (`per_page`) | 100; a table's own `per_page` must be 1 to 100 |
+| Page number | 1,000,000; past it the first page |
+| A bulk command's `ids` | 1,000 (`422` past it) |
+| A bulk command over all matching records, run in the request | 1,000 records (`422` on `all` past it); queue the action for more |
+| A file or image field, an import's file | 10 MB unless the field sets `max_size()` |
+| Uploads | 30 a minute per user |
+
+A file field without `accept()` stops the app at startup: it would refuse every file.
+
+### Record versions
+
+Every record carries a `version`, and a write with a stale one is a `409`. The version covers every
+column of the row, those the user may not see too, so it is a keyed hash (HMAC-SHA256 with the app's
+`APP_KEY`): a user can't test guesses of a hidden column against it. Rotating `APP_KEY` changes every
+version, so forms open at that moment get one `409`; so does a local restart, which makes a fresh key.
+
+### Things to know
+
+- A label defaults to its key (`unit_price` is "Unit price", `category.name` "Category name") until
+  `label()` says otherwise.
+- `unique()` on a field checks the whole table, not the user's `scope`. In a multi-tenant app it tells a
+  user whether a value exists in another tenant.
+- A plugin's route about one record gets the resource name and key unchecked: it must call
+  `Panel::readable_fields` itself, as `kabinet-audit` does.
 
 ## Running the demo
 

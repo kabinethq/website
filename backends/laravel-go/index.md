@@ -56,8 +56,13 @@ when the app starts, so a typo stops the app instead of failing a request:
 
 ```go
 var Panel = kabinet.New(Products(), Suppliers(), Categories()).
+	Allow(func(user *models.User) bool { return user.IsStaff }).
 	WithPages(Dashboard(), Overview())
 ```
+
+`Allow` says who may sign in at all: your users table may hold customers as well as staff. It is required:
+without it `Routes` panics when the app starts, so a forgotten rule can't open the panel to every user. See
+[Security](./security).
 
 Register the panel as a package (it brings its queued jobs), its broadcast channels and its tables. The
 panel checks CSRF itself after sign-in, so remove CSRF from the web group:
@@ -96,8 +101,8 @@ func (u *User) Account() kabinet.Account {
 The routes sit under `Panel.Prefix()`: `/kabinet` unless you pick another path with
 `kabinet.New(…).WithPrefix("/admin/api")` (tell the frontend the same one: `createKabinet({ base })`). URLs in
 responses (options, run files, downloads) follow the prefix. `kabinet.CheckProtocol` goes first, so a client
-whose `X-Kabinet-Protocol` names another major version gets `426` before anything else runs. Login allows 5 failed
-attempts a minute per email and address.
+whose `X-Kabinet-Protocol` names another major version gets `426` before anything else runs. Sign-in is throttled
+and checks `Allow`; record versions are keyed with your `APP_KEY`, which the app must have (see [Security](./security)).
 
 `WithTheme(kabinet.Dark, true)` sets the look the panel starts in (`kabinet.System`, the device's, unless set) and
 whether users may switch it.
@@ -107,7 +112,9 @@ What the package gives you and what your app provides:
 | Piece | Where |
 | --- | --- |
 | resource, page, metric, run, notification and file routes | `Panel.Routes` |
-| sign-in routes, the `User` model, the session guard | your app |
+| sign-in routes | `kabinet.Routes` |
+| the `User` model, the session guard, who may sign in (`Allow`) | your app |
+| pruning unused uploads daily (`kabinet:prune-uploads`) | the panel schedules it; run the framework's scheduler (`schedule:run` from cron) |
 | `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications` and `kabinet_uploads` tables | `kabinet.Create*Table` in your migrations |
 | the jobs table and the worker | the framework: `queue.CreateTables`, `queue:work` |
 | realtime notifications | the framework's broadcasting connection (`BROADCAST_CONNECTION`) |

@@ -58,16 +58,17 @@ they see:
 
 ```rust
 use kabinet::Panel;
+use kabinet::panel::AllowedUser;
 use laravel::auth::Authenticate;
 use laravel::config::Config;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-/// Under the app's prefix, like the panel's own routes.
+/// Under the app's prefix, like the panel's own routes, for signed-in users the panel allows.
 pub fn routes(config: &Config) -> impl FnOnce(&mut Router) + 'static {
     let prefix = kabinet::Settings::of(config).prefix;
     move |route| {
-        route.prefix(&prefix).middleware(Authenticate).group(|route| {
+        route.prefix(&prefix).middleware(Authenticate).middleware(AllowedUser).group(|route| {
             route.get("/resources/{resource}/records/{id}/notes", notes);
         });
     }
@@ -81,11 +82,14 @@ async fn notes(panel: Inject<Panel>, Params((resource, id)): Params<(String, Str
 ```
 
 Mount the routes in the `web` group, next to the panel's: `routing.web(my_plugin::routes(config))`.
+`AllowedUser` refuses (`403`) a signed-in user the panel's `allow()` no longer lets in, as on the panel's own
+routes.
 
 To tell the frontend which resources the plugin serves, add a key to their schema:
 
 ```rust
 Panel::new()
+    .allow(|user: &User| user.is_staff)
     .resource::<ProductResource>()
     .schema_key(ProductResource::NAME, "notes", true)
     .checked()

@@ -72,6 +72,10 @@ Form: kabinet.Form{
 },
 ```
 
+Without `Label` a field is labelled from its key: `unit_price` is "Unit price", `category.name` "Category name".
+Columns, filters and infolist entries are labelled the same way. A file or image field takes files up to 10 MB
+(`kabinet.MaxFileSize`) unless it sets `MaxSize`; a `FileUpload` without `Accept` stops the app at startup.
+
 Validation runs on the server; errors come back per field. `Select[T]` reads its options from a string
 type with `Cases()` and `Label()` methods:
 
@@ -205,6 +209,7 @@ Table: kabinet.Table{
 },
 ```
 
+`PerPage` (10 unless set) is 1 to 100, as a client's `per_page` is; another value stops the app at startup.
 Summaries are counted over every filtered row, not just the current page.
 
 ### Display

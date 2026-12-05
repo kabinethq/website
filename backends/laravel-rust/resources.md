@@ -113,6 +113,11 @@ fn form() -> Form<Product, User> {
 | `RelationshipSelect` | a foreign key, see [Relationships](#relationships) |
 | `FileUpload`, `ImageUpload` | `Option<String>`: the column keeps the stored file |
 
+A field, column, filter or entry without `label()` is labelled from its key: `unit_price` is "Unit price".
+A file field takes 10 MB unless it sets `max_size()`, and a `FileUpload` needs `accept()`: without it the
+app stops at startup, since the field would refuse every file. Uploads no save took are deleted after a
+day (`kabinet:prune-uploads`).
+
 A `Select` takes its options from the enum, so the labels live in one place:
 
 ```rust

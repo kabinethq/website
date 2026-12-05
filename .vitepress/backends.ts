@@ -43,8 +43,13 @@ const grouped: Record<string, Group[]> = {
   ],
 }
 
+/** Pages a backend has beyond the core ones, listed after them. */
+const extra: Record<string, Page[]> = {
+  'laravel-go': [{ text: 'Security', link: 'security' }],
+}
+
 export function backendSidebar(id: string, name: string): Group[] {
-  return grouped[id] ?? [{ text: name, items: backendPages }]
+  return grouped[id] ?? [{ text: name, items: [...backendPages, ...(extra[id] ?? [])] }]
 }
 
 /** Whether `id` has the page `link`: the switcher goes to the backend's start page when it doesn't. */

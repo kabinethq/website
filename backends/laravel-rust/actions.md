@@ -70,8 +70,9 @@ order of `actions()`, such as `["ship"]` on a paid order and `[]` on the rest. T
 there when the resource has record actions. A deleted record has none: it takes no record action, not even one
 that only `requires(Ability::View)`, and running one is `409 { "message": "This record is deleted." }`.
 
-A bulk action checks each record on its own. A record that is refused or fails doesn't stop the others;
-the answer counts them:
+A bulk action names at most 1,000 records (`ids`), and one over all matching records (`all: true`) runs in
+the request on at most 1,000; past either it is a `422`. Queue the action for more. A bulk action checks
+each record on its own. A record that is refused or fails doesn't stop the others; the answer counts them:
 
 ```json
 { "total": 3, "succeeded": 2, "failed": 1, "failures": [{ "id": "7", "reason": "forbidden" }] }
