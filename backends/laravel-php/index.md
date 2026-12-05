@@ -19,9 +19,12 @@ about `kabinet/laravel`. You describe your admin panel in PHP classes — resour
 adapter serves it as a JSON API under `/kabinet` (the prefix is yours to change). The Vue frontend renders it. It speaks the
 same [protocol](/guide/protocol) as the Rust and Go backends, so the frontend works with it unchanged.
 
-- [Resources](./resources)
+- [Resources](./resources), with [Fields](./fields), [Tables](./tables) and [Infolist](./infolist)
+- [Files](./files)
 - [Actions](./actions)
 - [Pages and layout](./pages)
+- [Notifications](./notifications)
+- [Authentication and security](./security)
 - [Plugins and audit](./plugins)
 
 ## Installation
@@ -58,13 +61,16 @@ The adapter's service provider does most of the wiring. This is what it brings a
 | A `kabinet` session guard on the `users` provider (unless you define your own) | package |
 | Sign-in: `login`, `me`, `logout`, `csrf-cookie` | package |
 | Migrations: `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications`, `kabinet_uploads`; `kabinet_audit_events` with `kabinet/audit` | package |
-| The `Panel` singleton with your resources and pages | you |
+| The `Panel` singleton with your resources, pages and `allow()` rule | you |
+| `kabinet:prune-uploads`, scheduled daily | package; you run Laravel's scheduler |
 | A policy with a `scope()` method for every model in the panel | you |
 | `users`, `sessions`, `jobs`, `job_batches`, `failed_jobs` tables | you |
 | A queue worker and a broadcasting server (Reverb, Pusher, Centrifugo), if you use them | you |
 
-Register the panel in your `AppServiceProvider`. The last call, `validate()`, checks every page and action
-name when the app boots, so a typo fails at start instead of on a request.
+Register the panel in your `AppServiceProvider`. `allow()` says who may sign in: your `users` table may hold
+customers too, and without the rule nobody can (see [Authentication and security](./security)). The last call,
+`validate()`, checks every page and action name when the app boots, so a typo fails at start instead of on a
+request.
 
 ```php
 use Kabinet\Audit\Audit;
@@ -75,6 +81,7 @@ public function register(): void
 {
     $this->app->singleton(Panel::class, function () {
         $panel = (new Panel)
+            ->allow(fn (User $user) => $user->is_staff)
             ->resource(ProductResource::class)
             ->resource(SupplierResource::class)
             ->resource(CategoryResource::class)
@@ -90,8 +97,8 @@ Queued actions run on Laravel's queue with job batches. Set `QUEUE_CONNECTION` (
 run `php artisan queue:work`. Actions that are not queued need no worker.
 
 Your user model needs Laravel's `Notifiable` trait: the panel's notifications are Laravel notifications,
-stored in the panel's own `kabinet_notifications` table (not the app's `notifications`) and pushed as they
-are stored.
+stored in the panel's own `kabinet_notifications` table (not the app's `notifications`). Those of finished queued
+runs are pushed at once; see [Notifications](./notifications) for your own.
 
 ### Prefix
 

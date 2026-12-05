@@ -6,6 +6,9 @@ A resource puts an Eloquent model into the panel. It says how records are listed
 form) and viewed (the infolist), and what can be done to them (actions). You write one resource class per
 model you want to manage. See [concepts](/guide/concepts#resources) for the ideas behind each part.
 
+This page is the overview. Every option is in the references: [Fields](./fields), [Tables](./tables),
+[Infolist](./infolist) and [Files](./files).
+
 ## Declaring a resource
 
 To add a model to the panel, extend `Kabinet\Resource`, set its constants and return a form and a table.

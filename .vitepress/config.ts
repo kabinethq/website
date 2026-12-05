@@ -1,10 +1,13 @@
 import { defineConfig } from 'vitepress'
-import { backendPages, backends } from './backends'
+import { backendSidebar, backends } from './backends'
 
 const backendSidebars = Object.fromEntries(backends.map(({ id, name }) => [
   `/backends/${id}/`,
-  [{ text: name, items: backendPages.map(({ text, link }) => ({ text, link: `/backends/${id}/${link}` })) },
-    { text: 'All backends', link: '/backends/' }],
+  [...backendSidebar(id, name).map((group) => ({
+    ...group,
+    items: group.items.map(({ text, link }) => ({ text, link: `/backends/${id}/${link}` })),
+  })),
+  { text: 'All backends', link: '/backends/' }],
 ]))
 
 export default defineConfig({

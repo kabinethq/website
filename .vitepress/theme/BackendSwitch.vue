@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, withBase } from 'vitepress'
-import { backends } from '../backends'
+import { backends, hasPage } from '../backends'
 
 const route = useRoute()
 /** `/backends/laravel-php/pages` → `laravel-php` and `pages`. */
@@ -10,7 +10,7 @@ const current = computed(() => route.path.match(/^\/backends\/([^/]+)\/?(.*)$/))
 
 <template>
   <nav v-if="current" class="backend-switch" aria-label="Backend">
-    <a v-for="backend in backends" :key="backend.id" :href="withBase(`/backends/${backend.id}/${current[2]}`)"
+    <a v-for="backend in backends" :key="backend.id" :href="withBase(`/backends/${backend.id}/${hasPage(backend.id, current[2].replace(/\.html$/, '')) ? current[2] : ''}`)"
       :aria-current="backend.id === current[1] ? 'page' : undefined">{{ backend.name }}</a>
   </nav>
 </template>

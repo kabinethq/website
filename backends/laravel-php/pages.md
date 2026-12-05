@@ -65,7 +65,7 @@ is the policy's `scope`.
 To show the page to some users only, override `allows()`:
 
 ```php
-public function allows(Authenticatable $user): bool
+public function allows(object $user): bool
 {
     return ProductResource::setsPrices($user);
 }
