@@ -257,7 +257,8 @@ To change the accent color and round the corners less, set the tokens; to restyl
 ### Themes
 
 A theme is a stylesheet over the panel's own, picked per user; only the shown theme's files are on the page.
-`@kabinet/theme-ledger` is one, installed at runtime.
+[`@kabinet/theme-ledger`](https://github.com/kabinethq/theme-ledger) is one, installed at runtime, and the
+example to start your own from: plain CSS over the tokens and `data-part`s below.
 
 - **Offered by** a runtime plugin with only styles (see [Runtime plugins](#runtime-plugins)), or by the app:
   `createKabinet({ themes: [{ name: 'ledger', label: 'Ledger', styles: [{ href: '/ledger.css', integrity }] }] })`.
