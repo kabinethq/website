@@ -8,11 +8,12 @@ the frontend draws the menu, tables, forms and pages from them. The same fronten
 Most apps only mount it and adjust the colors. When a built-in field or page is not enough, you register your
 own Vue component.
 
-::: warning Not published yet
-The package lives in `js/vue` and is used through a pnpm workspace (`"@kabinet/vue": "workspace:*"`).
-:::
-
 ## Mounting the panel
+
+```sh
+npm install @kabinet/vue vue@3.6.0-rc.18
+npm install -D vite @vitejs/plugin-vue
+```
 
 ```ts
 import '@kabinet/vue/style.css'
@@ -197,7 +198,7 @@ override of the panel's CSS reaches it too.
 ### Talking to the backend
 
 A custom component or page makes its requests through `api` from `@kabinet/api`, the same client the panel is
-built on (add `"@kabinet/api": "workspace:*"` next to `@kabinet/vue`). Each request sends the protocol header and
+built on (`@kabinet/vue` brings it; add `@kabinet/api` to your own dependencies too to import it). Each request sends the protocol header and
 the CSRF token. A 401 signs the user out, and a 426 shows the reload screen:
 
 ```ts
