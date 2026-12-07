@@ -11,21 +11,25 @@ RBAC sits in front of your policies; it doesn't replace them:
 2. **The policy decides which records**, where you have one. If `OrderPolicy` has `update`, a user needs both the
    `orders.update` permission and the policy's yes. Its `scope` still picks the records they list.
 3. **Without a policy method, RBAC alone decides.** A resource with no policy, or a policy without `scope`, shows
-   every record to anyone who holds its `view` permission.
+   every record to anyone who holds its `view` permission. A [custom resource](./sources)'s permissions follow
+   its source: a report that only lists has only `view`.
 
 ## Installation
+
+Nothing is on Packagist yet: add a `path` repository for `../rbac` as for the other packages
+([Installation](./)), then:
 
 ```bash
 composer require kabinet/rbac
 php artisan migrate
 ```
 
-The migration adds the `kabinet_roles`, `kabinet_role_user` and `kabinet_users` tables.
+Its service provider is auto-discovered. The migration adds the `kabinet_roles`, `kabinet_role_user` and `kabinet_users` tables.
 
 Enable RBAC where you build the panel, after the last resource and page, and register the roles resource:
 
 ```php
-use Kabinet\Laravel\Rbac\RoleResource;
+use Kabinet\Rbac\Laravel\RoleResource;
 use Kabinet\Rbac\Rbac;
 use Kabinet\Rbac\Store;
 
@@ -76,7 +80,7 @@ one you registered first.
 A module adds its own permissions to the roles form with a `BuildingPermissions` listener:
 
 ```php
-use Kabinet\Laravel\BuildingPermissions;
+use Kabinet\Rbac\Laravel\BuildingPermissions;
 
 Event::listen(fn (BuildingPermissions $event) => $event->catalog->add('Billing', [
     'billing.refund' => 'Refund',
@@ -97,7 +101,7 @@ Add `HasRoles` to your user model and a `Roles` field to your users resource. `R
 [`CheckboxList`](./fields#checkboxlist) of every role there is:
 
 ```php
-use Kabinet\Laravel\Rbac\HasRoles;
+use Kabinet\Rbac\Laravel\HasRoles;
 
 class User extends Authenticatable
 {
@@ -106,7 +110,7 @@ class User extends Authenticatable
 ```
 
 ```php
-use Kabinet\Laravel\Rbac\Roles;
+use Kabinet\Rbac\Laravel\Roles;
 
 Form::make([
     TextInput::make('name')->required(),
@@ -114,8 +118,8 @@ Form::make([
 ]);
 ```
 
-`role_ids` isn't a column. `HasRoles` reads it from `kabinet_role_user` and writes it there once the user is
-saved. The table keeps each user's key as a string, so integer, UUID and ULID keys all work.
+`role_ids` isn't a column. `HasRoles` reads it from `kabinet_role_user` (the panel gets it through the model's
+`kabinetValues()`) and writes it there once the user is saved. The table keeps each user's key as a string, so integer, UUID and ULID keys all work.
 
 Users give and take only what they hold themselves. A role can be given or taken only by someone who holds every
 permission it grants, and a permission can be added to a role only by someone who holds it. So `admins.update` or
@@ -130,13 +134,13 @@ endpoints fill the user model from a request, such as a profile form with `$requ
 ## The panel's own users
 
 By default the panel signs in your app's users. To keep admins apart from them, turn on the panel's own users in
-`config/kabinet.php`:
+`config/kabinet.php` (`kabinet.users` = `app` is the default):
 
 ```php
 'users' => 'kabinet',
 ```
 
-The `kabinet` guard then signs in `Kabinet\Laravel\Rbac\Admin` from the `kabinet_users` table. Register their
+The package defines a `kabinet` user provider, and the `kabinet` guard then signs in `Kabinet\Rbac\Laravel\Admin` from the `kabinet_users` table. Register their
 resource next to the roles:
 
 ```php

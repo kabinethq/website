@@ -111,6 +111,6 @@ revoked, so a browser that signed out stops receiving within 10 minutes. See [No
   whether a value exists in another tenant.
 - Fixed `filters` on a page's table narrow the list for convenience. What a user may see is the `scope`.
 - A plugin's record route (`Panel::recordRoute`) gets the resource name and record key unchecked: it must call
-  `Panel::get()` and `Resource::find()` itself, as `kabinet/audit` does.
+  `Panel::get()` and `Resource::find()` itself.
 - Routes you add under the prefix get nothing from the panel: put them behind `web`, `auth:kabinet` and
   `Kabinet\Laravel\AllowedUser`.

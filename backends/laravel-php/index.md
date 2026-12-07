@@ -25,7 +25,7 @@ same [protocol](/guide/protocol) as the Rust and Go backends, so the frontend wo
 - [Pages and layout](./pages) and the [Menu](./menu)
 - [Notifications](./notifications)
 - [Authentication and security](./security)
-- [Plugins and audit](./plugins)
+- [Plugins](./plugins)
 
 ## Installation
 
@@ -36,18 +36,16 @@ repositories. The `versions` option gives them a version, because the packages h
 {
     "repositories": [
         { "type": "path", "url": "../core", "options": { "symlink": true, "versions": { "kabinet/core": "0.1.0" } } },
-        { "type": "path", "url": "../laravel", "options": { "symlink": true, "versions": { "kabinet/laravel": "0.1.0" } } },
-        { "type": "path", "url": "../audit", "options": { "symlink": true, "versions": { "kabinet/audit": "0.1.0" } } }
+        { "type": "path", "url": "../laravel", "options": { "symlink": true, "versions": { "kabinet/laravel": "0.1.0" } } }
     ],
     "require": {
-        "kabinet/laravel": "^0.1",
-        "kabinet/audit": "^0.1"
+        "kabinet/laravel": "^0.1"
     }
 }
 ```
 
-`kabinet/laravel` brings `kabinet/core`. `kabinet/audit` is optional, and so is the Pro package `kabinet/rbac`
-(roles and permissions, with its own `path` repository entry like the others). See [Roles and permissions](./rbac).
+`kabinet/laravel` brings `kabinet/core`. Plugins are packages of their own, each with its own `path` repository
+entry like these.
 
 Then set the panel up:
 
@@ -58,7 +56,7 @@ php artisan migrate
 
 `kabinet:install` creates:
 
-- `config/kabinet.php`, with the API prefix, whose users sign in and the theme.
+- `config/kabinet.php`, with the API prefix and the theme.
 - `app/Providers/KabinetServiceProvider.php`, which defines the panel. The command also registers it, in
   `bootstrap/providers.php` (Laravel 11+) or in `config/app.php` (Laravel 9 and 10).
 - An empty `app/Kabinet` directory for your resources and pages.
@@ -66,8 +64,7 @@ php artisan migrate
 If a file already exists, the command leaves it alone.
 
 `migrate` adds the panel's tables, all named `kabinet_*`: `kabinet_runs` and `kabinet_run_outcomes` (queued
-actions), `kabinet_notifications` and `kabinet_uploads`. `kabinet/audit` adds `kabinet_audit_events`, and
-`kabinet/rbac` adds `kabinet_roles`, `kabinet_role_user` and `kabinet_users`. Your own tables, `notifications`
+actions), `kabinet_notifications` and `kabinet_uploads`; plugins may add theirs. Your own tables, `notifications`
 included, are left alone.
 
 The provider it creates looks like this:
@@ -112,29 +109,15 @@ is left to you:
 | What | Who |
 | --- | --- |
 | Routes under `/kabinet` (or your prefix), with the protocol version check and Laravel's `web` group (session, cookies, CSRF) | package |
-| A `kabinet` session guard on your default guard's user provider (unless you define your own) | package |
+| A `kabinet` session guard on your default guard's user provider, or on a `kabinet` user provider if one is defined (unless you define your own guard) | package |
 | Sign-in: `login`, `me`, `logout`, `csrf-cookie` | package |
-| Migrations: `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications`, `kabinet_uploads`; `kabinet_audit_events` with `kabinet/audit`; `kabinet_roles`, `kabinet_role_user`, `kabinet_users` with `kabinet/rbac` | package |
+| Migrations: `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications`, `kabinet_uploads` | package |
 | `kabinet:prune-uploads` (old uploads and finished runs), scheduled daily | package; you run Laravel's scheduler |
 | The menu, built from your resources and pages ([Menu](./menu)) | package; you may build or extend it |
 | The `Panel` with your resources, pages and `allow()` rule | you (`kabinet:install` creates it) |
 | A policy with a `scope()` method for every model in the panel | you (`kabinet:resource` creates one) |
 | `users`, `sessions`, `jobs`, `job_batches`, `failed_jobs` tables | you (a new Laravel app has them) |
 | A queue worker and a broadcasting server (Reverb, Pusher, Centrifugo), if you use them | you |
-
-The audit plugin hooks into the panel in the same provider:
-
-```php
-use Kabinet\Audit\Audit;
-use Kabinet\Audit\Store;
-
-$this->app->singleton(Panel::class, function () {
-    $panel = (new Panel)->allow(/* … */)->discover(app_path('Kabinet'), 'App\Kabinet');
-    Audit::enable($panel, app(Store::class), [ProductResource::NAME => 20]);
-
-    return $panel->validate();
-});
-```
 
 Queued actions run on Laravel's queue with job batches. Set `QUEUE_CONNECTION` (for example `database`) and
 run `php artisan queue:work`. Actions that are not queued need no worker.

@@ -1,10 +1,10 @@
-# Plugins and audit
+# Plugins
 
 ## Introduction
 
 A plugin adds to the panel without changing it: a change log, webhooks, a search index. It uses three public
 hooks on `Kabinet\Panel` — an event for every record change, routes under a record, and extra keys in a
-resource's schema. The audit plugin, `kabinet/audit`, is built on these hooks alone and is a good example.
+resource's schema. A plugin built on these hooks alone runs on every PHP adapter.
 
 ## The record-changed event
 
@@ -44,7 +44,7 @@ exception in a listener rolls the change back.
 
 ::: warning
 `before` and `after` hold every field, including those the user may not see. Filter them by the reader's
-access before showing them, as the audit plugin does.
+access before showing them.
 :::
 
 ## Hooks
@@ -73,51 +73,3 @@ To tell the frontend that a resource has the plugin, add a key to its schema wit
 ```php
 $panel->extendSchema(fn (Resource $resource, $user) => $resource::NAME === 'products' ? ['history' => true] : []);
 ```
-
-## Audit plugin
-
-The audit plugin records who changed what and when, and shows it on the record's page as History. Enable it
-where you build the panel, with the resources to audit and how many events to keep per record:
-
-```php
-use Kabinet\Audit\Audit;
-use Kabinet\Audit\Store;
-
-$panel = (new Panel)->resource(ProductResource::class);
-Audit::enable($panel, app(Store::class), [ProductResource::NAME => 20]);
-
-return $panel->validate();
-```
-
-The plugin depends on `kabinet/core` only; where its events live is the adapter's. With `kabinet/audit`
-installed, `kabinet/laravel` binds `Kabinet\Audit\Store` to its query-builder store and adds the
-`kabinet_audit_events` migration; run `php artisan migrate`. Only the listed resources
-are audited, and a record keeps its newest 20 events here; older ones are deleted in the same transaction.
-
-Each event stores the change type, the action's name if any, the user, the time, and the fields that
-changed as `{ from, to }`. A create stores its filled fields; a delete or restore stores none.
-
-The events are served newest first:
-
-```http
-GET /kabinet/resources/products/records/42/audit
-```
-
-```json
-{
-    "data": [
-        {
-            "id": "17",
-            "type": "action",
-            "action": "restock",
-            "user": { "id": "3", "name": "Ann" },
-            "at": "2026-12-03T10:15:30Z",
-            "changes": { "quantity": { "from": 0, "to": 12 } }
-        }
-    ]
-}
-```
-
-The route follows the resource's rules: the user must be able to see the record (one in the trash too), and
-the changes are cut to the form fields that user may see. An update left with no visible change is left out.
-A resource that isn't audited answers `404`.

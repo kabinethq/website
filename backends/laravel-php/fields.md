@@ -156,8 +156,15 @@ CheckboxList::make('tags')->options(fn () => Tag::query()->orderBy('name')->pluc
 
 The server accepts only a list of listed values, each once. A stored `null` shows as none ticked.
 
-The value needn't be a column. A model accessor and mutator, such as `HasRoles`'s `role_ids` (see
-[Roles and permissions](./rbac#giving-users-roles)), works too, and a create doesn't require it.
+The value needn't be a column: a model mutator works too, and a create doesn't require it. The panel reads such a
+value from the model's `kabinetValues()` method, which returns them by key; they stay out of the model's own JSON.
+
+```php
+public function kabinetValues(): array
+{
+    return ['tag_ids' => $this->tags()->pluck('id')->map(fn ($id) => (string) $id)->all()];
+}
+```
 
 ## Password
 

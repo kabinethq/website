@@ -18,8 +18,11 @@ const sources = [
   ['js/vue/docs/index.md', 'guide/frontend.md'],
   ['rust/kabinet/docs', 'backends/laravel-rust'],
   ['php/laravel/docs', 'backends/laravel-php'],
+  // RBAC is its own package (Pro); its page sits with the Laravel PHP ones.
+  ['php/rbac/docs/rbac.md', 'backends/laravel-php/rbac.md'],
   ['go/kabinet/docs', 'backends/laravel-go'],
-  ['protocol', 'public/protocol/1', (path) => basename(path) !== 'docs'],
+  // The schemas and their licence only: not the docs page or the npm package's files.
+  ['protocol', 'public/protocol/1', (path) => !['docs', 'package.json', 'README.md', 'node_modules'].includes(basename(path))],
 ]
 
 for (const [from, to, filter] of sources) {

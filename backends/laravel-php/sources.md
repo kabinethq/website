@@ -134,7 +134,7 @@ from `values`. With an `infolist()` the row opens on its view page.
 
 `Writes::create` gets the form's checked values and returns the new record; `update` changes the record
 `find` gave. The form's rules run first, as for a model. The transaction is the source's: the core sends the
-change event (audit, realtime) after `create` or `update` returns.
+change event (a change log, realtime) after `create` or `update` returns.
 
 A file field (`FileUpload`, `ImageUpload`) and a model `relationship()` field need a model; on a custom
 resource they fail the boot.
@@ -169,9 +169,7 @@ class ReportPolicy
 }
 ```
 
-Which records a user sees is the source's own check: it gets the user in every call. With
-[roles and permissions](./rbac) a custom resource's permissions follow its source: a report that only lists
-has only `view`.
+Which records a user sees is the source's own check: it gets the user in every call.
 
 ## Without pages
 
