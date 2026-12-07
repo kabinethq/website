@@ -21,8 +21,8 @@ const sources = [
   // RBAC is its own package (Pro); its page sits with the Laravel PHP ones.
   ['php/rbac/docs/rbac.md', 'backends/laravel-php/rbac.md'],
   ['go/kabinet/docs', 'backends/laravel-go'],
-  // The schemas and their licence only: not the docs page or the npm package's files.
-  ['protocol', 'public/protocol/1', (path) => !['docs', 'package.json', 'README.md', 'node_modules'].includes(basename(path))],
+  // The schemas and their licence only: not the docs page, the npm package's files or the repository's dotfiles.
+  ['protocol', 'public/protocol/1', (path) => !basename(path).startsWith('.') && !['docs', 'package.json', 'README.md', 'node_modules'].includes(basename(path))],
 ]
 
 for (const [from, to, filter] of sources) {
