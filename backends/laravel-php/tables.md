@@ -46,6 +46,7 @@ public function table(): Table
 | `perPage(int $perPage)` | the page size when the client asks for none: 1 to 100, default `10` |
 | `perPageOptions(array $sizes)` | the page sizes the UI offers; must include `perPage` |
 | `refresh(int $seconds)` | the client reloads the page it shows every N seconds while it is on screen |
+| `paginated(false)` | every row on one page, no pager; at most 1000 rows ([Without pages](./sources#without-pages)) |
 
 `perPageOptions` takes distinct sizes from 1 to 100, and must contain the table's `perPage`; otherwise the
 panel fails at boot. The options only shape the UI: the client may still ask for any `per_page` up to 100.
@@ -140,6 +141,10 @@ the user may not see the related record, or there is none, the cell is `null`.
 
 A relation column can be searched, but not sorted: sorting by it needs a join the core doesn't make yet.
 Pair it with a relationship filter (`filter('category_id')`) to let users narrow by it.
+
+A column can also show a record of another resource by its key, whatever that resource's source:
+`TextColumn::make('warehouse')->to(WarehouseResource::class, 'name')`. See
+[Relations between sources](./sources#relations-between-sources).
 
 ## Filters
 
@@ -306,6 +311,10 @@ Every list is paged. The request sends `page` and `per_page`:
 
 A bad `page` or `per_page` falls back quietly, as an old bookmark should. A page past the last one is empty.
 The response's `meta` has `page`, `per_page`, `total` and `last_page`.
+
+A short list can come whole: `->paginated(false)` sends every row in one response and the frontend shows no
+pager. Over 1000 rows the list answers 422 (keyed `list`) instead of cutting it. See
+[Data sources](./sources#without-pages).
 
 ## Summaries
 

@@ -150,7 +150,8 @@ together, and a retried job skips records that are already done.
 :::
 
 A standalone action can be queued too. Its handler then also gets the `Kabinet\Run` and returns a
-`Kabinet\BulkResult`; the built-in export works this way and leaves its file on the run.
+`Kabinet\BulkResult`; the built-in export works this way and leaves its file on the run. A finished run and its file are deleted a day
+after the run started (`kabinet:prune-uploads`).
 
 ::: warning
 Record actions can't be queued; `queued()` on one throws a `LogicException`.

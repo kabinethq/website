@@ -157,6 +157,14 @@
           "type": "integer",
           "minimum": 2,
           "description": "Seconds between refetches of the list while it is on screen."
+        },
+        "keyed": {
+          "const": false,
+          "description": "Rows without keys (a source that only lists, such as a report): each row is only `values` (`Row`), with nothing to select, open or act on. Written only when false."
+        },
+        "paginated": {
+          "const": false,
+          "description": "One list of every row, no pages: `meta` is page 1 of 1, and the client shows no pager. Written only when false."
         }
       },
       "additionalProperties": false

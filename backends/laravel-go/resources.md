@@ -42,6 +42,7 @@ Then pass it to `kabinet.New`. Other options of `Resource`:
 | `Presets` | columns set on create from the user (team, author), never from input |
 | `Group` | the menu groups it sits in, outermost first: `[]string{"Inventory", "Partners"}` |
 | `Icon` | an icon's name in the frontend's registry (Lucide names), such as `"truck"` |
+| `Sort` | its place in the menu among its siblings: lower first, 0 by default (see [Menu](./menu)) |
 | `FormMode` | `kabinet.FormPage` (default), `kabinet.FormModal` or `kabinet.FormDrawer` |
 | `SoftDeletes` | deleted records go to the trash; with `CanRestore` and `CanForceDelete` |
 | `BulkDelete` | an ability that offers bulk delete (and restore, force delete) |
@@ -110,6 +111,12 @@ kabinet.Select[models.StatusReason]("status_reason").Label("Reason").Required().
 	VisibleWhen(kabinet.In(kabinet.Ref("status"), kabinet.Value([]models.ProductStatus{models.Draft, models.Archived}))),
 ```
 
+The server evaluates `VisibleWhen` and `DependsOn` against every field of the record, those the user can't see
+too (on a create, their `Default`), but never returns or writes a hidden field. When an update changes a field,
+the fields that read it are checked again with their stored values: only whether they're required and still an
+option, not their own rules, so a value saved before a rule doesn't block an unrelated edit. `Default` takes a
+single value (text, a number, a boolean), and `DependsOn()` with no keys is none.
+
 When a field's state depends on data only the server has, ask the server. Here `active` turns read-only
 and off when the chosen supplier is inactive:
 
@@ -124,6 +131,62 @@ func offWithInactiveSupplier(ctx context.Context, user *models.User, values map[
 
 kabinet.Toggle("active").Label("Active").Sync(kabinet.SyncFor(offWithInactiveSupplier), "supplier_id"),
 ```
+
+### CheckboxList
+
+Several of a fixed list of options, each with its own checkbox. The value is a JSON list of the ticked values,
+such as `["orders.view", "orders.update"]`, so the column is a `*db.JSON[[]string]` (or `db.JSON[[]string]`):
+
+```go
+kabinet.CheckboxList("channels",
+	kabinet.Option{Value: "email", Label: "Email"},
+	kabinet.Option{Value: "sms", Label: "SMS"},
+).Label("Channels"),
+kabinet.CheckboxList("permissions",
+	kabinet.Option{Value: "orders.view", Label: "View", Group: "Orders"},
+	kabinet.Option{Value: "orders.update", Label: "Update", Group: "Orders"},
+),
+kabinet.CheckboxList("tags").OptionsFrom(tagOptions), // func(context.Context) []kabinet.Option
+```
+
+An option's `Group` is the heading it sits under; a group's own checkbox ticks or clears all of it. `OptionsFrom`
+reads the options on each request, for options from the database. The server accepts only a list of listed values,
+each once; anything else is "The Channels field must be a list of the options." A save stores the ticked values
+in the options' order, however the client listed them. A stored `NULL` shows as none ticked, `[]`.
+
+### Password
+
+A new password. The server never sends the stored one: the field's value is always `null` (in the form, the
+change listeners' snapshots and exports alike), and the input starts blank.
+
+```go
+kabinet.Password("password").Label("Password"),
+```
+
+A password must be at least 8 characters (characters, not bytes); anything else is "The Password field must be at
+least 8 characters." `null` or a blank one keeps the current password: the panel doesn't write it, on a create
+or an update, nor one `VisibleWhen` hides. The change it makes has `"********"` (`kabinet.PasswordChanged`) as
+the password in `After`, never the value. What it does write the model hashes, in its hooks:
+
+```go
+func (u *User) Creating(ctx context.Context) error {
+	hashed, err := hash.Make(ctx, u.Password)
+	u.Password = hashed
+	return err
+}
+
+func (u *User) Updating(ctx context.Context, values db.Values) error {
+	if password, ok := values["password"].(string); ok {
+		hashed, err := hash.Make(ctx, password)
+		values["password"] = hashed
+		return err
+	}
+	return nil
+}
+```
+
+A create still requires it when the column is `NOT NULL`. A Password can't be a Repeater's row field: a row is
+shown as stored.
 
 ### Repeater
 
@@ -319,7 +382,8 @@ still checks the value first, then `fn` gets it: a `bool`, an option's value, a 
 (`Min`, `Max`, each `*int64`). The condition is grouped, so an `OR` in it stays inside the user's scope. See
 Computed columns.
 
-The table's search box searches every `Searchable()` column. Global search, across resources, covers
+The table's search box searches every `Searchable()` column, ignoring case; `%`, `_` and `\` in the search are
+literal on every database. Global search, across resources, covers
 every resource with a `SearchTitle`. That column is also the record's `title`, on every record the panel
 answers with (rows, the form, the view page), to users who see the column.
 
@@ -390,6 +454,9 @@ supplier := kabinet.BelongsTo[models.Product]("supplier", "name", models.Supplie
 
 kabinet.RelationshipSelect(supplier).Label("Supplier").DependsOn("category_id"),
 ```
+
+The options endpoint checks each `depends[...]` value against the parent's own options (a related record the
+user may see, or one of a select's options): for one the parent doesn't offer it answers no options.
 
 For the other direction (a category's products), put the related table on the parent's screen, limited to
 the parent record:

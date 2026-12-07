@@ -52,6 +52,7 @@ The other items of `Resource` are optional:
 | `TITLE` | `None` | the resource's heading and browser tab, when they differ from `LABEL` (the menu's) |
 | `GROUP` | `&[]` | the menu groups it sits in, outermost first: `&["Inventory", "Partners"]` |
 | `ICON` | `None` | an icon's name in the frontend's registry (Lucide names), such as `Some("truck")` |
+| `SORT` | `0` | its place among its siblings in the menu, lower first; see [Menu](./menu) |
 | `FORM_MODE` | `FormMode::Page` | open create and edit on a page, in a `Modal` or in a `Drawer` |
 | `presets()` | none | columns the server fills on create, such as the user's team |
 | `infolist()` | `None` | a read-only view page |
@@ -111,6 +112,8 @@ fn form() -> Form<Product, User> {
 | `Toggle` | `bool` |
 | `Select`, `Select::optional` | an enum that implements `kabinet::options::Options` |
 | `RelationshipSelect` | a foreign key, see [Relationships](#relationships) |
+| `CheckboxList` | `Option<serde_json::Value>` (a JSON column), see [Checkbox list](#checkbox-list) |
+| `Password` | `PasswordHash`, `Option<PasswordHash>`, see [Password](#password) |
 | `FileUpload`, `ImageUpload` | `Option<String>`: the column keeps the stored file |
 
 A field, column, filter or entry without `label()` is labelled from its key: `unit_price` is "Unit price".
@@ -195,6 +198,39 @@ A save stores only the row fields' keys, and `null` stores no rows. The server c
 Row fields are `TextInput`, `MarkdownEditor`, `NumberInput`, `Select` or `Toggle`, with a `component` if you
 like. Other fields, and `visible` or `readonly` on a row field, don't compile; `visible_when`, `depends_on` and
 `default` on a row field panic at startup.
+
+### Checkbox list
+
+A `CheckboxList` ticks several of fixed options, such as a role's permissions. Its value is a JSON list of the
+ticked options' values; declare the column as `Option<serde_json::Value>` (`table.json("permissions").nullable()`):
+
+```rust
+CheckboxList::new(Role::permissions)
+    .label("Permissions")
+    .options([("orders.view", "View"), ("orders.update", "Update")])
+```
+
+Options are `(value, label)` pairs, an enum's `Options` (`.options(Channel::OPTIONS)`), or
+`CheckboxOption::new("orders.view", "View").group("Orders")`: options of one group sit together under its
+name. `.options_from(|| ...)` reads them again on each request; it is synchronous, so options from the
+database come from a cache the app keeps. `CheckboxList::named("channels")` is one in an action's form.
+
+A record shows a NULL column as `[]`, and each value as a string. The server takes only a list of option
+values, each once; anything else is "The Permissions field must be a list of the options." `required` needs
+at least one ticked.
+
+### Password
+
+A `Password` sets a new password. Declare the column as `PasswordHash` with `#[serde(skip)]`, so the hash
+never leaves the server:
+
+```rust
+Password::new(User::password).label("Password")
+```
+
+A record's value is always `null`. A save takes a string of at least 8 characters (characters, not bytes)
+and stores its hash; `null` or `""` keeps the password there is. Anything else is "The Password field must
+be at least 8 characters." Add `required()` where a blank password must not pass, such as a create.
 
 ## Table
 

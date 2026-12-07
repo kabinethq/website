@@ -45,12 +45,23 @@
         }
       }
     },
+    "Ticked": {
+      "title": "Ticked",
+      "description": "A CheckboxList's value: the ticked options' values. Empty when none is, never null.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "FieldValue": {
       "title": "FieldValue",
-      "description": "A record's value: a Scalar, or a Repeater's Rows.",
+      "description": "A record's value: a Scalar, a CheckboxList's ticked values, or a Repeater's Rows.",
       "anyOf": [
         {
           "$ref": "#/$defs/Scalar"
+        },
+        {
+          "$ref": "#/$defs/Ticked"
         },
         {
           "$ref": "#/$defs/Rows"

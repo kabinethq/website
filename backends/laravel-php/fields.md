@@ -136,6 +136,52 @@ An option in the list form may carry `depends`: it applies only while the named 
 given values. Every parent it names must be in the field's `dependsOn()`, or the panel throws at boot. A
 blank parent allows none of these options. See [Resources](./resources#form) for an example.
 
+## CheckboxList
+
+Several of a fixed list of options, each with its own checkbox. The value is a JSON list of the ticked values,
+such as `["orders.view", "pages.reports"]`, so store it in a JSON column with an `array` cast.
+
+```php
+CheckboxList::make('channels')->label('Channels')->options(['email' => 'Email', 'sms' => 'SMS']),
+CheckboxList::make('permissions')->options([
+    ['value' => 'orders.view', 'label' => 'View', 'group' => 'Orders'],
+    ['value' => 'orders.update', 'label' => 'Update', 'group' => 'Orders'],
+]),
+CheckboxList::make('tags')->options(fn () => Tag::query()->orderBy('name')->pluck('name', 'id')->all()),
+```
+
+| Method | What it does |
+| --- | --- |
+| `options(array\|string\|Closure $options)` | The choices, as for `Select`. An option may carry a `group`, the heading it sits under; a group's own checkbox ticks or clears all of it. A closure is called on each request, for options from the database. |
+
+The server accepts only a list of listed values, each once. A stored `null` shows as none ticked.
+
+The value needn't be a column. A model accessor and mutator, such as `HasRoles`'s `role_ids` (see
+[Roles and permissions](./rbac#giving-users-roles)), works too, and a create doesn't require it.
+
+## Password
+
+A new password. The server never sends the stored one: the field's value is always `null`, and the input starts
+blank.
+
+```php
+Password::make('password')->label('Password'),
+```
+
+A password must be at least 8 characters. `null` or a blank one keeps the current password, so the model has to
+ignore them and hash what it gets:
+
+```php
+public function setPasswordAttribute(?string $password): void
+{
+    if ($password !== null && $password !== '') {
+        $this->attributes['password'] = Hash::make($password);
+    }
+}
+```
+
+A create still requires it when the column is `NOT NULL`.
+
 ## RelationshipSelect
 
 A foreign key, picked from the related records. Options are searched on the server, at most 50 per

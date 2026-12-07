@@ -89,7 +89,7 @@ Some things are open unless you say otherwise. A page is open to every panel use
 | A file or image field, an action's file input | 10 MB unless the field sets `maxSize()` |
 | Uploads | 30 a minute per user |
 
-Uploads no save took are deleted after a day by `kabinet:prune-uploads`, which the package schedules daily.
+Uploads no save took, and finished queued runs with their files, are deleted after a day by `kabinet:prune-uploads`, which the package schedules daily.
 Run Laravel's scheduler (`php artisan schedule:work`, or `schedule:run` from cron) so it runs. See
 [Files](./files).
 

@@ -56,6 +56,9 @@ Every action is checked on the server before the record is even looked up:
   and running it is a `403`.
 - Each record also needs an ability from the resource's `authorize`: `Update` by default, or the one
   `.requires(Ability::View)` names.
+- A standalone action has no record: it needs the policy's `view_any` on the model, as every route of the
+  resource does, so whoever may list the records may run it unless `.authorize(rule)` says otherwise.
+  `.requires(…)` on one panics at startup. An export re-checks `view_any` on the queue worker too.
 - `.visible(rule)` offers a record action only on records for which the rule holds, as they are now:
 
   ```rust

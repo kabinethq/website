@@ -139,10 +139,18 @@ whether the user may switch it. By default it follows the device, with no switch
 ```rust
 .with_config(|config, _| {
     config.set(kabinet::Settings {
-        theme: kabinet::Theme { default: kabinet::Look::System, switcher: true },
+        theme: kabinet::Theme { default: kabinet::Look::System, switcher: true, ..Default::default() },
         ..Default::default()
     });
 })
+```
+
+Apart from the look, the panel has a visual theme: the frontend's theme plugins name theirs (such as `slate`).
+`name` is the one the panel opens in (`None`: the panel's default); `picker` lets the user choose among the
+themes the frontend has, and their choice stays on their device. Without `picker`, `name` is the only theme:
+
+```rust
+kabinet::Theme { name: Some("slate".into()), picker: true, ..Default::default() }
 ```
 
 ## Realtime

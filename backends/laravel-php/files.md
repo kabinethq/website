@@ -146,7 +146,8 @@ Uploads that wait for a save are rows in the `kabinet_uploads` table, which the 
 ### Pruning uploads
 
 A form abandoned after an upload leaves the file behind. The `kabinet:prune-uploads` command deletes uploads
-that no save took within a day, files and rows. The service provider schedules it daily, so it runs as long as
+that no save took within a day, files and rows. It also deletes finished runs of queued actions started more than
+a day ago, with their files (an export's). The service provider schedules it daily, so it runs as long as
 Laravel's scheduler runs:
 
 ```sh

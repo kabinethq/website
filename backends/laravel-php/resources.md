@@ -9,6 +9,9 @@ model you want to manage. See [concepts](/guide/concepts#resources) for the idea
 This page is the overview. Every option is in the references: [Fields](./fields), [Tables](./tables),
 [Infolist](./infolist) and [Files](./files).
 
+A resource without a model, such as a report grouped in SQL or records from an API, returns its own source
+from `source()`: see [Data sources](./sources).
+
 ## Declaring a resource
 
 To add a model to the panel, extend `Kabinet\Resource`, set its constants and return a form and a table.
@@ -27,6 +30,7 @@ class SupplierResource extends Resource
     public const TITLE = 'All suppliers';   // optional: the screen's heading and browser tab, LABEL when absent
     public const GROUP = ['Inventory', 'Partners']; // optional: the menu groups it sits in, outermost first
     public const ICON = 'truck';            // optional: an icon's name in the frontend's registry (Lucide names)
+    public const SORT = 10;                 // optional: its place in the menu among its siblings, lower first (see Menu)
     public const FORM_MODE = 'modal';       // page (default), modal or drawer
     public const SEARCH_TITLE = 'name';     // a table column: adds the resource to global search
 
@@ -48,7 +52,7 @@ class SupplierResource extends Resource
 }
 ```
 
-Then register it with `->resource(SupplierResource::class)` on the panel (see [Setup](./#setup)).
+In `app/Kabinet` the panel finds it by itself (`discover`); elsewhere, register it with `->resource(SupplierResource::class)` (see [Installation](./#installation)).
 
 Some columns must come from the signed-in user, never from the request — a tenant or an author. Return them
 from `presets()`:

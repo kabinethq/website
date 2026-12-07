@@ -80,6 +80,12 @@
           "$ref": "#/$defs/Toggle"
         },
         {
+          "$ref": "#/$defs/CheckboxList"
+        },
+        {
+          "$ref": "#/$defs/Password"
+        },
+        {
           "$ref": "#/$defs/FileInput"
         },
         {
@@ -284,6 +290,94 @@
         },
         "component": {
           "const": "Toggle"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "CheckboxList": {
+      "title": "CheckboxList",
+      "description": "Several of fixed options, ticked: the value is a JSON list of the ticked options' values, in the options' order. Options with the same `group` sit together under its name.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "CheckboxList"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CheckboxOption"
+              }
+            }
+          },
+          "required": [
+            "options"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CheckboxOption": {
+      "title": "CheckboxOption",
+      "type": "object",
+      "required": [
+        "value",
+        "label"
+      ],
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading it sits under; consecutive options of one group form it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Password": {
+      "title": "Password",
+      "description": "A new password: the record's value is always null, so the stored one never leaves the server; null or blank keeps it.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "Password"
         },
         "props": {
           "type": "object",

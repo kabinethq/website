@@ -36,7 +36,8 @@ var Panel = kabinet.New(Products(), Suppliers(), Categories()).WithPages(Overvie
 
 The label is the menu entry and, by default, the page's heading and browser tab. Set `Title` when those should
 say more, such as `Label: "Sales", Title: "Sales overview"`. `Group` puts it in menu groups (outermost first,
-`[]string{"Sales"}`) and `Icon` names an icon in the frontend's registry (`"chart-line"`).
+`[]string{"Sales"}`), `Icon` names an icon in the frontend's registry (`"chart-line"`) and `Sort` is its place
+among its siblings (see [Menu](./menu)).
 
 To limit the whole page to some users, set `Authorize`. Others don't see it in the menu:
 

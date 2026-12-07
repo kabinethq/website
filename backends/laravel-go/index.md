@@ -64,6 +64,9 @@ var Panel = kabinet.New(Products(), Suppliers(), Categories()).
 without it `Routes` panics when the app starts, so a forgotten rule can't open the panel to every user. See
 [Security](./security).
 
+The menu lists your pages, then your resources, in the order you registered them, each in its `Group`; `Sort`
+reorders them. To build it yourself, or let modules add links to it, see [Menu](./menu).
+
 Register the panel as a package (it brings its queued jobs), its broadcast channels and its tables. The
 panel checks CSRF itself after sign-in, so remove CSRF from the web group:
 
@@ -105,7 +108,9 @@ whose `X-Kabinet-Protocol` names another major version gets `426` before anythin
 and checks `Allow`; record versions are keyed with your `APP_KEY`, which the app must have (see [Security](./security)).
 
 `WithTheme(kabinet.Dark, true)` sets the look the panel starts in (`kabinet.System`, the device's, unless set) and
-whether users may switch it.
+whether users may switch it. `WithThemeName("slate", true)` sets the visual theme it starts in, a frontend theme
+plugin's name (the panel's default unless set), and whether users may pick among the themes the frontend has;
+their choice stays on their device. Without the picker, that name is the only theme.
 
 What the package gives you and what your app provides:
 
@@ -114,7 +119,7 @@ What the package gives you and what your app provides:
 | resource, page, metric, run, notification and file routes | `Panel.Routes` |
 | sign-in routes | `kabinet.Routes` |
 | the `User` model, the session guard, who may sign in (`Allow`) | your app |
-| pruning unused uploads daily (`kabinet:prune-uploads`) | the panel schedules it; run the framework's scheduler (`schedule:run` from cron) |
+| pruning unused uploads and finished runs daily (`kabinet:prune-uploads`) | the panel schedules it; run the framework's scheduler (`schedule:run` from cron) |
 | `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications` and `kabinet_uploads` tables | `kabinet.Create*Table` in your migrations |
 | the jobs table and the worker | the framework: `queue.CreateTables`, `queue:work` |
 | realtime notifications | the framework's broadcasting connection (`BROADCAST_CONNECTION`) |

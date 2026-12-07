@@ -40,7 +40,8 @@ impl Page for OverviewPage {
 }
 ```
 
-Register it with `Panel::new().page::<OverviewPage>()`. It appears in the menu for the users who may open it.
+Register it with `Panel::new().page::<OverviewPage>()`. It appears in the menu for the users who may open it; see
+[Menu](./menu) to place it, or to build the menu yourself.
 
 | Block | What it shows |
 | --- | --- |

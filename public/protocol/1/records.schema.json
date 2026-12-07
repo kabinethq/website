@@ -92,6 +92,23 @@
       ],
       "unevaluatedProperties": false
     },
+    "Row": {
+      "title": "Row",
+      "description": "A list row of a table without keys (`TableSchema.keyed: false`): only its values, and their text where the server formats them. Not a record: it has no `id`, `version` or `can`.",
+      "type": "object",
+      "required": [
+        "values"
+      ],
+      "properties": {
+        "values": {
+          "$ref": "#/$defs/Values"
+        },
+        "display": {
+          "$ref": "#/$defs/RecordFields/properties/display"
+        }
+      },
+      "additionalProperties": false
+    },
     "RecordInput": {
       "title": "RecordInput",
       "description": "The body of a create (`POST …/records`) and an update (`PATCH …/records/{id}`): the form's values, and on an update the `version` the form was loaded at. Keys a form doesn't have are ignored; errors are keyed by field (`name`, `contacts.0.name`).",
@@ -176,7 +193,15 @@
         "data": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Record"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Record"
+              },
+              {
+                "$ref": "#/$defs/Row"
+              }
+            ],
+            "description": "Records; for a table without keys, rows."
           }
         },
         "meta": {

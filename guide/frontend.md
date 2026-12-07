@@ -62,7 +62,7 @@ import { Package, Truck, Users } from '@lucide/icons'
 createKabinet({ icons: [Package, Truck, Users] }).mount('#app')
 ```
 
-An unknown name shows no icon. Items with a `group` sit in collapsible groups, nested by the group path. A plugin
+An unknown name shows no icon. The backend builds the menu (its order, groups and who sees what); groups show collapsible, open at first. A group may have an icon too. A plugin
 brings its own icons in `icons`; `registerIcons()` and the `Icon` component are exported for your own pages.
 
 ## Realtime notifications
@@ -220,6 +220,11 @@ try {
 `Protocol` holds the protocol's types (`Protocol.Record`, `Protocol.ResourceSchema`, `Protocol.FormField`…),
 generated from its JSON Schema, so they match what every backend sends.
 
+A table whose schema says `keyed: false` (a report without record keys) lists `Protocol.Row`s: only `values` and
+`display`, no `id`, `version` or `can`. The panel shows such rows without checkboxes, row actions or opening, and
+tells them apart by their place on the page. A table with `paginated: false` gets every row in one response: the
+panel sends no `page` or `per_page` and shows no pager, only the row count.
+
 `@kabinet/api` has no Vue in it: an app without the panel (another framework, a script) uses the same client and
 listens to it with `on('user' | 'outdated' | 'changed', …)`. In the panel, `user` and `revisions` from
 `@kabinet/vue` are those events as reactive state.
@@ -233,6 +238,7 @@ The panel's styles are in CSS `@layer`, so your own CSS wins without `!important
   `light-dark(light, dark)`: the device picks, unless `data-theme="light"` or `"dark"` on `<html>` fixes one.
 - **Light and dark:** the backend names the starting look and whether users may switch it (bootstrap `theme`); the
   switcher in the header cycles device → light → dark and keeps the choice in the browser.
+- **Themes:** a whole other look, loaded at runtime and picked in the user's menu: see [Themes](#themes).
 - **Parts and states:** elements carry `data-part` (`label`, `control`, `error`, …) and `data-state`
   (`invalid`, …), so selectors do not depend on markup.
 - **Badges by value:** a badge carries its value (`data-value`), so an app colours its own choices:
@@ -248,10 +254,59 @@ To change the accent color and round the corners less, set the tokens; to restyl
 .panel-field [data-part='label'] { text-transform: uppercase; }
 ```
 
+### Themes
+
+A theme is a stylesheet over the panel's own, picked per user; only the shown theme's files are on the page.
+`@kabinet/theme-ledger` is one, installed at runtime.
+
+- **Offered by** a runtime plugin with only styles (see [Runtime plugins](#runtime-plugins)), or by the app:
+  `createKabinet({ themes: [{ name: 'ledger', label: 'Ledger', styles: [{ href: '/ledger.css', integrity }] }] })`.
+  A plugin object may carry `themes` too.
+- **Chosen by** the backend (bootstrap `theme.name`; absent or unknown: the default, an unknown one with a console
+  warning). With `theme.picker` the user's menu lists Default and the themes under **Theme**; their choice stays in
+  the browser and wins over `name`. Without `picker` the backend's theme always shows. The look (light / dark) is
+  separate: every theme has both.
+- **Applied** by a `<link>` (with its `integrity`) put in `<head>` as the panel's code starts, before mounting: the
+  browser keeps the last shown theme's files, so a reload doesn't flash the default. While a theme shows,
+  `data-kabinet-theme="<name>"` is on `<html>`, for app CSS that tunes it.
+- **Cascade:** a theme puts its rules in `@layer panel.theme`, after the panel's layers, and starts with
+  `@layer panel.tokens, panel.base, panel.components, panel.theme;` so that order holds whichever file loads
+  first. Panel < theme < the app's unlayered CSS: an app's `--panel-accent` still wins over a theme's.
+- **Write against tokens first.** A property a theme sets wins over every state the panel styles for that element
+  (invalid, changed, focus, disabled); setting the token the panel reads, on the part itself, keeps them:
+  `.panel-select { --panel-border: … }` rather than `border-color`.
+
+**The theming contract.** Within a major version of the panel (and its protocol), these names stay and keep their
+meaning; a theme may rely on them. Anything else in the markup may change in a minor release.
+
+- Tokens: `--panel-font`, `--panel-bg`, `--panel-surface`, `--panel-surface-raised`, `--panel-text`, `--panel-muted`,
+  `--panel-border`, `--panel-accent`, `--panel-accent-fg` (the accent as text), `--panel-accent-text` (text on the
+  accent), `--panel-danger`, `--panel-danger-solid`, `--panel-success`, `--panel-changed`, `--panel-hover`,
+  `--panel-radius`, `--panel-gap`, `--panel-nav-width`, `--panel-shadow`, `--panel-shadow-lg`, `--panel-ring`,
+  `--panel-ring-danger`. Colours are `light-dark(light, dark)`.
+- Classes: `panel-layout`, `-header`, `-nav`, `-main`, `-page`, `-card`, `-table`, `-infolist`, `-metric`, `-progress`,
+  `-form`, `-field`, `-fieldset`, `-toggle`, `-checkbox-list`, `-repeater`, `-range`, `-file`, `-button`, `-actions`,
+  `-toolbar`, `-pager`, `-chips`, `-notice`, `-toast`, `-select`, `-combobox`, `-checkbox`, `-switch`, `-popup`,
+  `-cell-popover`, `-filter-popover`, `-dialog`, `-overlay`, `-tabs`, `-search`, `-notifications`,
+  `-notification-list`, `-login`, `-outdated`.
+- `data-part`: `account`, `add`, `avatar`, `badge`, `bar`, `bell`, `bulk`, `buttons`, `cell-edit`, `change`, `changes`,
+  `check`, `chip`, `control`, `count`, `days`, `description`, `dismiss`, `divider`, `dropzone`, `empty`, `entry`,
+  `error`, `file`, `filter-trigger`, `filters`, `filters-toggle`, `form`, `from`, `grid`, `group`, `group-label`,
+  `header`, `hint`, `history`, `icon`, `item`, `label`, `lines`, `link`, `list`, `loading`, `menu-label`, `name`,
+  `nav-toggle`, `note`, `option`, `options`, `progress`, `remove`, `results`, `row`, `row-actions`, `rows`, `scroll`,
+  `search-trigger`, `section`, `slices`, `sort`, `sort-icon`, `summary`, `tab`, `table`, `theme`, `themes`, `thumb`,
+  `track`, `trashed-mark`, `trend`, `user`, `value`, `zone`.
+- `data-state`: `active`, `checked`, `closed`, `indeterminate`, `invalid`, `loading`, `open`, `over`, `required`,
+  `saved`, `selected`, `trashed`, `unread`, `warning`; Reka's `data-highlighted`, `data-disabled`, `data-placeholder`.
+- Other attributes: `data-variant` (`ghost`, `danger`, `alert`, `modal`, `drawer`, `palette`), `data-kind` (the
+  schema component, `NumberColumn`), `data-value` (a badge's value), `data-changed`, `data-status`, `data-direction`,
+  `data-align`, `data-nav`, `data-zone`, `data-theme` and `data-kabinet-theme` on `<html>`; ARIA state
+  (`aria-selected`, `aria-sort`, `aria-invalid`, `aria-expanded`).
+
 ## Layout
 
 - **Header:** the menu toggle and the name, a free zone for plugins (page tabs), then on the right the search, the
-  theme switcher, notifications and the user's menu (sign out).
+  theme switcher, notifications and the user's menu (the theme, when the backend lets users pick; sign out).
   The search opens as a palette over the page, also with Ctrl/⌘ K; ↑ ↓ move, Enter opens the record.
 - **Tables:** a resource's own index keeps its list state in the URL (`?page&per_page&sort&search&filter[…]`),
   so a reload, a shared link and Back keep it; other tables on a page keep theirs in memory. A row's record actions
@@ -275,6 +330,7 @@ A plugin adds to the panel itself, not to a schema: `createKabinet({ plugins: [t
 - `install(app)`: runs once on the Vue app, as a Vue plugin's would;
 - `layout.main`: a component for the main area instead of its one screen (page tabs show a screen per tab);
 - `icons`: icons it adds to the registry, as `createKabinet({ icons })` takes them;
+- `themes`: [themes](#themes) it offers, as `createKabinet({ themes })` takes them;
 - `zones`: components for named places of the shell. `header.start`: right after the name, taking the free width
   of the header (page tabs put their strip there). `table.cell`: in each cell of a resource's table, after its
   value; the component gets `schema`, `column` and `record` (a badge, a copy button, a preview).
@@ -299,6 +355,9 @@ createKabinet({ plugins: await loadPlugins('/plugins/plugins.json') }).mount('#a
 
 - `plugins.json` lists plugin folders, relative to it: `["tabs/"]`. Each folder has the plugin's build and its
   `plugin.json`: `{ name, vue, module: { file, integrity }, styles: [{ file, integrity }] }`.
+- Without `module` it is a [theme](#themes): `{ name, label, styles: [{ file, integrity }] }`. No code, so no `vue`
+  check; its styles are not loaded with the plugin but when the theme is shown, each checked against its
+  `integrity`.
 - The module's default export is the plugin. It imports `vue`, `@kabinet/vue` and `@kabinet/api` by name and gets
   the panel's own copies (an import map); its build leaves them external.
 - `vue` is the exact Vue version it was built for: compiled Vapor templates use Vue's internals, so another version

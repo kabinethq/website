@@ -61,7 +61,7 @@ Past either limit the answer is a 429 with `Retry-After`. A successful sign-in c
 | The resource's `Scope` | every list, lookup, total, option list and bulk command: records outside it are a 404 |
 | The record's ability (`CanUpdate`, `CanDelete`, …) | every request about one record, in bulk too |
 | Field visibility and read-only | what a user reads and writes, actions and sync included |
-| An action's `Authorize` | before it runs, and again in the queue worker |
+| An action's `Authorize` | before it runs, and again in the queue worker, with the run's user, `Allow` and `CanViewAny` |
 
 ::: tip
 The panel wraps your `Scope` (and a relationship's) in its own group. An `OrWhere` in it can't swallow the
@@ -83,7 +83,8 @@ Do it for anything that changes data outside one record.
 | A file or image field, the import's file | 10 MB (`kabinet.MaxFileSize`) unless the field sets `MaxSize` |
 | Uploads | 30 a minute per user |
 
-Uploads no save took are deleted after a day by `kabinet:prune-uploads`, which the panel schedules daily. Run
+Uploads no save took, and finished runs with their files, are deleted after a day by `kabinet:prune-uploads`,
+which the panel schedules daily. Run
 the framework's scheduler (`schedule:run` every minute from cron) so it runs, or run the command yourself.
 
 ## Record versions

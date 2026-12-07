@@ -32,7 +32,9 @@ func deactivate(ctx context.Context, _ *models.User, product *models.Product, _ 
 }
 ```
 
-A standalone action has no records of its own. Its handler gets a query over the records the user may see:
+A standalone action has no records of its own. Its handler gets a query over the records the user may see.
+An action's form belongs to no column, so each of its fields may be left empty (`null`, the zero value of the
+handler's type) unless it is `Required`:
 
 ```go
 kabinet.StandaloneAction("restock_empty", restockEmpty).Label("Restock empty").Authorize(models.CanSeeStock),
@@ -50,7 +52,7 @@ func restockEmpty(ctx context.Context, _ *models.User, products *model.Builder[m
 | --- | --- |
 | `Label`, `Group` | the button text; actions of one group share a dropdown |
 | `Confirm`, `Destructive` | ask before running; show a danger button |
-| `Authorize(ability)` | who may run it at all; others don't see it and get `403` |
+| `Authorize(ability)` | who may run it at all; others don't see it and get `403`. A standalone action, with no record for a policy, also needs the resource's `CanViewAny` |
 | `Policy(func(*M) auth.Ability[U])` | the per-record check; default is the resource's `CanUpdate` |
 | `Visible(func(*M) bool)` | offer it only on records in this state, such as paid orders; others get `403` |
 
@@ -121,7 +123,9 @@ kabinet.BulkAction("reprice", reprice).Label("Change prices").Queued().Authorize
 
 The request validates the form and answers `202` with a run id; a worker (`go run . queue:work`) does one
 job per record. The frontend follows the run at `GET /kabinet/runs/{run}` and the user gets a notification
-when it finishes. Each record is changed exactly once, even if a worker dies mid-run. See
+when it finishes. Each record is changed exactly once, even if a worker dies mid-run. The worker checks its
+user again: one deleted or no longer allowed into the panel (`Allow`) fails the run quietly, with no
+notification; one who may no longer run the action (`CanViewAny`, `Authorize`) fails it. See
 [runs](/guide/concepts#runs).
 
 ::: tip

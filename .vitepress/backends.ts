@@ -28,15 +28,17 @@ const grouped: Record<string, Group[]> = {
         { text: 'Tables', link: 'tables' },
         { text: 'Infolist', link: 'infolist' },
         { text: 'Files', link: 'files' },
+        { text: 'Data sources', link: 'sources' },
       ],
     },
     { text: 'Actions', items: [{ text: 'Actions', link: 'actions' }] },
-    { text: 'Pages', items: [{ text: 'Pages and layout', link: 'pages' }] },
+    { text: 'Pages', items: [{ text: 'Pages and layout', link: 'pages' }, { text: 'Menu', link: 'menu' }] },
     {
       text: 'Digging deeper',
       items: [
         { text: 'Notifications', link: 'notifications' },
         { text: 'Authentication and security', link: 'security' },
+        { text: 'Roles and permissions', link: 'rbac' },
         { text: 'Plugins and audit', link: 'plugins' },
       ],
     },
@@ -45,7 +47,8 @@ const grouped: Record<string, Group[]> = {
 
 /** Pages a backend has beyond the core ones, listed after them. */
 const extra: Record<string, Page[]> = {
-  'laravel-go': [{ text: 'Security', link: 'security' }],
+  'laravel-rust': [{ text: 'Menu', link: 'menu' }, { text: 'Data sources', link: 'sources' }],
+  'laravel-go': [{ text: 'Menu', link: 'menu' }, { text: 'Security', link: 'security' }, { text: 'Data sources', link: 'sources' }],
 }
 
 export function backendSidebar(id: string, name: string): Group[] {

@@ -48,9 +48,11 @@ resources and pages never touch the protocol directly.
 - **The server sends words, not headings.** A page and a resource have a menu `label`; an optional `title` is their
   screen's heading and browser tab when it differs (`label: "Sales"`, `title: "Sales overview"`). A record screen is
   named by the record's `title`; the client adds its own words ("Edit", "New").
-- **The menu is grouped by path.** A menu item's optional `group` is the labels of the groups it sits in, outermost
-  first (`["Inventory", "Partners"]`); items with the same path share their groups, in the order of their first item.
-  Its optional `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
+- **The server builds the menu.** The bootstrap's `menu` is a tree in its final order, already filtered for the
+  user: links (`resource`, which may add `filters`, `record` or `create`; `page`; or `url`, a path or an
+  `http(s)` URL only) and groups (`items`, never empty). The client draws it as it is. `resources` and `pages`
+  list what the user may open; their `group` is the path of labels the groups follow when the server builds the
+  menu from them. An `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
 - **A table may open records its own way.** A table block's `form_mode` (`page`, `modal`, `drawer`) beats the
   resource's for the records it opens, their form and its "+ New": a list opening pages, a relation manager drawers.
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.
