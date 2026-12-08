@@ -153,6 +153,40 @@ themes the frontend has, and their choice stays on their device. Without `picker
 kabinet::Theme { name: Some("slate".into()), picker: true, ..Default::default() }
 ```
 
+### Time zone
+
+Moments (`DateTimePicker`, and date columns, entries and filters on a `Timestamp` column) are shown and
+entered in each user's own time zone. To use one zone for everyone, set the panel's; the bootstrap carries
+it as `timezone`:
+
+```rust
+.with_config(|config, _| {
+    config.set(kabinet::Settings { timezone: Some(kabinet::TimeZone::new("Europe/Kyiv")), ..Default::default() });
+})
+```
+
+`TimeZone::new` panics on a name that isn't an IANA zone. A field's own `timezone` wins over the panel's.
+Either changes only what the user sees: the values on the wire stay in UTC, and the server parses and stores
+them the same way.
+
+### Language
+
+The panel's own messages (validation, sign-in, HTTP errors) are English by default. The server sends them
+already translated, and the bootstrap carries their language as `locale` (`en`). kabinet ships a Ukrainian
+catalog:
+
+```rust
+.with_config(|config, _| {
+    config.set(kabinet::Settings { translator: std::sync::Arc::new(kabinet::Catalog::ukrainian()), ..Default::default() });
+})
+```
+
+Another language is a `Catalog::new("pl", texts)`, with `texts` keyed by the exact English text, as
+`kabinet/lang/uk.json` is; a text the catalog lacks stays English. Or implement `kabinet::Translator`
+(`locale()` and `translate(text, params)`) to use the app's own translations. Templates come with `:name`
+placeholders; `kabinet::translator::fill` fills them. The app's own labels and messages are the app's to
+translate.
+
 ## Realtime
 
 kabinet doesn't pick a transport. A notification is stored, then sent at once through Laravel Rust's

@@ -17,9 +17,9 @@ npm install -D vite @vitejs/plugin-vue
 
 ```ts
 import '@kabinet/vue/style.css'
-import { createKabinet, RelationshipSelect, Select } from '@kabinet/vue'
+import { createKabinet, MorphToSelect, RelationshipSelect, Select } from '@kabinet/vue'
 
-createKabinet({ components: { Select, RelationshipSelect } }).mount('#app')
+createKabinet({ components: { Select, RelationshipSelect, MorphToSelect } }).mount('#app')
 ```
 
 The panel calls the API under `/kabinet` on its own origin. If the backend mounts it elsewhere, say so with `base`
@@ -28,6 +28,10 @@ The panel calls the API under `/kabinet` on its own origin. If the backend mount
 ```ts
 createKabinet({ base: '/admin/api' }).mount('#app')
 ```
+
+The panel's own pages are paths from the host's root (`/resources/posts`). To put them under a path, such as
+`/admin/resources/posts`, set `basePath: '/admin'`; the server must answer every page under it with your
+`index.html`.
 
 Every request goes under `base`: the API, file uploads and downloads. In development, let Vite proxy those requests
 to the backend:
@@ -63,8 +67,32 @@ import { Package, Truck, Users } from '@lucide/icons'
 createKabinet({ icons: [Package, Truck, Users] }).mount('#app')
 ```
 
-An unknown name shows no icon. The backend builds the menu (its order, groups and who sees what); groups show collapsible, open at first. A group may have an icon too. A plugin
+An unknown name shows no icon, unless `iconLoader` finds it: it is asked once per name, when the icon is first
+drawn, so icons can come in their own small files:
+
+```ts
+import { lucideDynamicIconImports } from '@lucide/icons/dynamic'
+
+createKabinet({ iconLoader: async name => (await lucideDynamicIconImports[name]?.())?.default }).mount('#app')
+```
+ The backend builds the menu (its order, groups and who sees what); groups show collapsible, open at first. A group may have an icon too. A plugin
 brings its own icons in `icons`; `registerIcons()` and the `Icon` component are exported for your own pages.
+
+## The prebuilt panel
+
+The package also ships the panel built (`dist/`): every Lucide icon (each loaded when first drawn), the
+Select components, both realtime clients, the Ukrainian language pack and the Ledger theme. A backend serves it
+without a build of yours: `kabinet/laravel` does with its `path` or `domain` setting. Any server can, with a page
+like this, the files from `dist/` (or `https://cdn.jsdelivr.net/npm/@kabinet/vue@0.2.1/dist/`):
+
+```html
+<link rel="stylesheet" href="/vendor/kabinet/kabinet.css">
+<script type="application/json" id="kabinet">{"base": "/kabinet", "path": "/admin", "locale": "uk", "plugins": []}</script>
+<script type="module" src="/vendor/kabinet/kabinet.js"></script>
+<div id="app"></div>
+```
+
+`plugins` lists more runtime plugins' folders. Custom components and overrides need a build of your own.
 
 ## Realtime notifications
 
@@ -325,6 +353,23 @@ meaning; a theme may rely on them. Anything else in the markup may change in a m
   changes. Saving says so in a toast (`.panel-toast`), which goes by itself. Leaving a form with unsaved changes
   (a link, Back, closing its dialog) asks first, in the panel's own dialog.
 
+## Languages
+
+The panel's own text is English. A language is a plugin with `messages`, keyed by the English text:
+
+```ts
+import uk from '@kabinet/locale-uk'
+
+createKabinet({ plugins: [uk] }).mount('#app')
+```
+
+- Which one shows: the bootstrap's `locale` (the backend's language), else `createKabinet({ locale })`, else the
+  browser's. `uk-UA` uses `uk`; text missing from the pack shows in English. Dates and numbers follow it.
+- To reword, add a plugin of your own after it: `{ messages: { uk: { Save: 'Записати' } } }`; a later one wins.
+- A plural is an object of [plural categories](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules):
+  `{ one: '{count} рядок', few: '{count} рядки', many: '{count} рядків', other: '{count} рядка' }`, picked by `count`.
+- Your components use the same: `t('Hello, {name}', { name })`; `locale` is the reactive language.
+
 ## Plugins
 
 A plugin adds to the panel itself, not to a schema: `createKabinet({ plugins: [tabs()] })`. It is an object with
@@ -355,8 +400,10 @@ A plugin can also be built apart from the panel and installed next to its files,
 createKabinet({ plugins: await loadPlugins('/plugins/plugins.json') }).mount('#app')
 ```
 
-- `plugins.json` lists plugin folders, relative to it: `["tabs/"]`. Each folder has the plugin's build and its
+- `plugins.json` lists plugin folders, relative to it: `["tabs/"]`. `loadPlugins(['/plugins/tabs/'])` takes the
+  list itself, relative to the page. Each folder has the plugin's build and its
   `plugin.json`: `{ name, vue, module: { file, integrity }, styles: [{ file, integrity }] }`.
+- A language pack has only `messages`: `{ name, messages: { uk: { file, integrity } } }`, plain JSON.
 - Without `module` it is a [theme](#themes): `{ name, label, styles: [{ file, integrity }] }`. No code, so no `vue`
   check; its styles are not loaded with the plugin but when the theme is shown, each checked against its
   `integrity`.

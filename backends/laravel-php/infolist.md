@@ -65,6 +65,16 @@ Text. It has no methods of its own.
 TextEntry::make('description')->label('Description'),
 ```
 
+### HtmlEntry
+
+Formatted text from HTML, such as a [`RichEditor`](fields.md#richeditor)'s. The server sends only that
+editor's markup, whatever is in the column, and the panel shows it in its own shadow root: the page's styles
+don't change it and it can't change the page. It takes the theme's colours through its custom properties.
+
+```php
+HtmlEntry::make('about')->label('About'),
+```
+
 ### NumberEntry
 
 A number. It has no methods of its own; format it with `display` or a component.
@@ -73,6 +83,16 @@ A number. It has no methods of its own; format it with `display` or a component.
 NumberEntry::make('price')->label('Price')->component('acme/Money', ['currency' => 'EUR']),
 NumberEntry::make('quantity')->label('Quantity')
     ->display(fn (int $quantity) => $quantity === 0 ? 'Out of stock' : "{$quantity} in stock"),
+```
+
+### DateEntry
+
+A day, or with `time()` a moment shown in the user's time zone, as [`DateColumn`](./tables#datecolumn);
+`timezone(string $zone)` shows it in that zone.
+
+```php
+DateEntry::make('placed_on')->label('Placed on'),
+DateEntry::make('shipped_at')->label('Shipped at')->time(),
 ```
 
 ### BadgeEntry
@@ -140,7 +160,7 @@ TableEntry::make('lines')->label('Lines')->entries([
 | --- | --- |
 | `entries(array $entries)` | the row's columns, by the row's keys |
 
-A row entry is a `TextEntry`, `NumberEntry`, `BadgeEntry` or `BooleanEntry`; any other type throws when the
+A row entry is a `TextEntry`, `NumberEntry`, `DateEntry`, `BadgeEntry` or `BooleanEntry`; any other type throws when the
 entry is built. A `TableEntry` without `entries` fails the panel's boot.
 
 Its value is the rows, each with the row entries' keys only, and `[]` when the column is empty. A row
@@ -188,7 +208,7 @@ use Kabinet\Block;
 public function pages(): array
 {
     $orders = Block::tabs([
-        Block::tab('Orders', [Block::table(OrderResource::NAME, recordFilter: 'customer_id', formMode: 'drawer')]),
+        Block::tab('Orders', [Block::relation('orders', OrderResource::NAME, formMode: 'drawer')]),
     ]);
 
     return [
@@ -204,6 +224,7 @@ public function pages(): array
 | `Block::infolist($resource)` | the record's entries |
 | `Block::actions($resource, $names)` | record actions of this record; a header or a footer by where it sits |
 | `Block::table($resource, recordFilter: …)` | another resource's records narrowed to this one |
+| `Block::relation($relation, $resource)` | the record's to-many relation; many-to-many with Attach and Detach |
 | `Block::section`, `Block::grid`, `Block::tabs` | layout around them |
 
 An `infolist` block belongs only on a resource's own view page, and only for a resource that has an

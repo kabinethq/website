@@ -43,12 +43,15 @@ php artisan migrate
 
 `kabinet:install` creates:
 
-- `config/kabinet.php`, with the API prefix and the theme.
+- `config/kabinet.php`, with the API prefix, where the panel opens and the theme.
 - `app/Providers/KabinetServiceProvider.php`, which defines the panel. The command also registers it, in
   `bootstrap/providers.php` (Laravel 11+) or in `config/app.php` (Laravel 9 and 10).
 - An empty `app/Kabinet` directory for your resources and pages.
+- The prebuilt panel in `public/vendor/kabinet`, downloaded from npm and checked against the registry's hash
+  ([Frontend](#frontend)).
 
-If a file already exists, the command leaves it alone.
+If a file already exists, the command leaves it alone. After updating the package, run it again: it downloads the
+panel that release speaks with, or the newest one `version` allows.
 
 `migrate` adds the panel's tables, all named `kabinet_*`: `kabinet_runs` and `kabinet_run_outcomes` (queued
 actions), `kabinet_notifications` and `kabinet_uploads`; plugins may add theirs. Your own tables, `notifications`
@@ -57,7 +60,7 @@ included, are left alone.
 The provider it creates looks like this:
 
 ```php
-$this->app->singleton(Panel::class, fn () => (new Panel)
+$this->app->singleton(Kabinet::class, fn () => (new Kabinet)
     ->allow(fn (User $user) => in_array($user->email, [
         // 'you@example.com',
     ], true))
@@ -86,7 +89,7 @@ panel needs a policy for every model. The generated one lets panel users read an
 `scope()` method narrows lists to what `view` allows. If the policy already exists, the command only reminds you
 that it needs a `scope()` method.
 
-Last, mount the [frontend](/guide/frontend).
+Last, say where the panel opens: `path` or `domain` in `config/kabinet.php` ([Frontend](#frontend)).
 
 ## What the package does
 
@@ -101,7 +104,7 @@ is left to you:
 | Migrations: `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications`, `kabinet_uploads` | package |
 | `kabinet:prune-uploads` (old uploads and finished runs), scheduled daily | package; you run Laravel's scheduler |
 | The menu, built from your resources and pages ([Menu](./menu)) | package; you may build or extend it |
-| The `Panel` with your resources, pages and `allow()` rule | you (`kabinet:install` creates it) |
+| The `Kabinet` with your resources, pages and `allow()` rule | you (`kabinet:install` creates it) |
 | A policy with a `scope()` method for every model in the panel | you (`kabinet:resource` creates one) |
 | `users`, `sessions`, `jobs`, `job_batches`, `failed_jobs` tables | you (a new Laravel app has them) |
 | A queue worker and a broadcasting server (Reverb, Pusher, Centrifugo), if you use them | you |
@@ -123,8 +126,49 @@ frontend the same (`createKabinet({ base: '/admin/api' })`):
 return ['prefix' => '/admin/api'];
 ```
 
+To serve the panel on a host of its own, set `kabinet.domain`: its routes then answer on that host only. As
+for any Laravel route domain, `{tenant}.example.com` works too:
+
+```php
+// config/kabinet.php
+return ['domain' => env('KABINET_DOMAIN')]; // admin.example.com
+```
+
+The session cookie must reach that host: with the frontend on another subdomain, set `SESSION_DOMAIN` (for example
+`.example.com`) and `SANCTUM_STATEFUL_DOMAINS` if you use Sanctum.
+
 The client names the protocol it speaks in the `X-Kabinet-Protocol` header (`1.0`); a client of another major
 version gets a 426 before anything else.
+
+### Frontend
+
+The package serves a prebuilt panel (`@kabinet/vue`'s `dist`, with the Ukrainian language pack and the Ledger
+theme) on a path or a host of its own:
+
+```php
+// config/kabinet.php
+return [
+    'path' => '/admin',                     // https://example.com/admin
+    // or 'domain' => env('KABINET_DOMAIN'), // https://admin.example.com; both together work too
+];
+```
+
+Every page there is a small HTML page that loads the panel and tells it the API prefix and its own path, so
+changing either needs no rebuild. With neither `path` nor `domain` the panel would take the whole site: it is not
+served, and the log says so.
+
+| `frontend` | The panel's files |
+| --- | --- |
+| `'local'` (default) | `public/vendor/kabinet`, from `kabinet:install`; until then the CDN's |
+| `'cdn'` | cdn.jsdelivr.net |
+| `false` | not served: your own build ([frontend](/guide/frontend)), with your components and themes |
+
+`version` picks the `@kabinet/vue` release: exact (`'0.2.1'`) or a range (`'^0.2.1'`). By default it is the range
+this package speaks with. The CDN serves a range's newest release; `kabinet:install` downloads it, and running it
+again after a new release fetches that one. `kabinet:install --frontend` only downloads, writing no config or
+provider: for an app that builds its panel its own way, and for a deploy step.
+
+`plugins` adds runtime plugins (`['/plugins/tabs/']`: folders with a `plugin.json`); they need no rebuild either.
 
 ### Theme
 
@@ -144,6 +188,27 @@ the frontend has, and their choice stays on their device. Without `picker`, `nam
 // config/kabinet.php
 return ['theme' => ['default' => 'system', 'name' => 'slate', 'picker' => true]];
 ```
+
+### Time zone
+
+Moments are shown and entered in each user's own time zone. Set `kabinet.timezone` to show them in one zone
+for everyone, such as a business that runs on Kyiv time wherever its staff are:
+
+```php
+// config/kabinet.php
+return ['timezone' => 'Europe/Kyiv'];
+```
+
+A field's own `timezone()` wins over it. Either only changes what the user sees and types: the protocol still
+carries UTC, and the database the app's time zone (`app.timezone`). Days are never shifted.
+
+### Language
+
+The panel speaks the app's language, `app.locale`: the bootstrap names it, and the frontend shows its own text
+(buttons, the pager, dialogs) in it when a language pack for it is installed ([languages](https://kabinethq.com/guide/frontend#languages)). The
+messages the package itself sends (validation, upload refusals, "Not Found") go through `__()`, so a JSON file in
+`lang/` translates them; Ukrainian ships with the package. Labels and options are yours: pass them through
+`__()` as any other text.
 
 ### Realtime
 
@@ -177,7 +242,6 @@ connection token with `secret` and derives the WebSocket URL from `url`. Centrif
 
 ::: warning Current limits
 - The panel lives on the same origin as the frontend.
-- The panel's routes are closures, so `php artisan route:cache` does not work.
 :::
 
 ## Running the demo

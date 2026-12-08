@@ -112,6 +112,20 @@ whether users may switch it. `WithThemeName("slate", true)` sets the visual them
 plugin's name (the panel's default unless set), and whether users may pick among the themes the frontend has;
 their choice stays on their device. Without the picker, that name is the only theme.
 
+`WithTimezone("Europe/Kyiv")` shows and takes every moment in that IANA zone, for every user; without it, each user
+sees moments in their own zone. A field, column, entry or filter may name its own (see
+[Resources](./resources#dates)). The bootstrap carries it as `timezone`, only when set; a name that isn't an IANA
+zone panics at startup.
+
+`WithTranslator(kabinet.Catalog("uk"))` writes the panel's validation messages and errors (a 422's
+"(and 2 more errors)", status texts such as "Not Found", a failed sign-in) in another language, and the bootstrap
+tells the client its `locale` (`en` unless set). The core's text is English and is its own key: `Catalog` reads
+the core's own translations (`uk` so far; text it has no translation of stays English), and any type with
+`Locale() string` and `Translate(text string, params map[string]string) string` can stand in, such as one over
+your app's translations. `params` fill `:name` placeholders, as in `The :attribute field is required.` Your own
+labels and messages you write in the language you want. Without a translator the panel's English is the
+framework's own, unchanged.
+
 What the package gives you and what your app provides:
 
 | Piece | Where |

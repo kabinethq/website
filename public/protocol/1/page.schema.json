@@ -189,7 +189,7 @@
     },
     "TableBlock": {
       "title": "TableBlock",
-      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key. `form_mode`: how a record opened from it shows (its view, its form, + New), over the resource's own: a list opening pages, its relation manager drawers.",
+      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key. `relation`: a relation manager by the page record's relation: its rows are the record's related records (`via`), and \"+ New\" makes one of them. `form_mode`: how a record opened from it shows (its view, its form, + New), over the resource's own: a list opening pages, its relation manager drawers.",
       "type": "object",
       "required": [
         "type",
@@ -241,15 +241,56 @@
           "type": "string",
           "minLength": 1
         },
+        "relation": {
+          "type": "object",
+          "description": "The page record's relation the table lists. `kind`: `has_many` (morph-many too) owns its records, and a new one gets the record's key in `foreign_key` (absent for a morph); `many_to_many` links existing records: attach and detach, for a user who may update the page record.",
+          "required": [
+            "name",
+            "kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "enum": [
+                "has_many",
+                "many_to_many"
+              ]
+            },
+            "foreign_key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
         "form_mode": {
           "$ref": "resource.schema.json#/$defs/FormMode"
         }
       },
       "additionalProperties": false,
       "not": {
-        "required": [
-          "master",
-          "record_filter"
+        "anyOf": [
+          {
+            "required": [
+              "master",
+              "record_filter"
+            ]
+          },
+          {
+            "required": [
+              "master",
+              "relation"
+            ]
+          },
+          {
+            "required": [
+              "record_filter",
+              "relation"
+            ]
+          }
         ]
       }
     },

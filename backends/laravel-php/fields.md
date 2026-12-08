@@ -12,7 +12,7 @@ comes back. Fields live in two places:
 Every field is built with `make()` and the key it edits, then configured with chained methods:
 
 ```php
-use Kabinet\Form\{Form, NumberInput, Select, TextInput, Toggle};
+use Kabinet\Form\{DatePicker, Form, NumberInput, Select, TextInput, Toggle};
 
 public function form(): Form
 {
@@ -21,11 +21,18 @@ public function form(): Form
         NumberInput::make('price')->label('Price')->required()->min(0)->default(0),
         Select::make('status')->label('Status')->options(ProductStatus::class)->required(),
         Toggle::make('active')->label('Active'),
+        DatePicker::make('available_on')->label('Available on'),
     ]);
 }
 ```
 
 All field classes are in the `Kabinet\Form` namespace. The order of the list is the order on screen.
+
+### A key inside a JSON column
+
+A field or column may edit one key of a JSON column: `TextInput::make('options->sip')`. The model casts the
+column (`'options' => 'array'`); Eloquent writes only that key and keeps the rest. Columns sort and search by it
+as by any column. Deeper keys chain: `options->phone->ext`.
 
 ## Shared options
 
@@ -36,8 +43,10 @@ Every field has these methods.
 | `make(string $key)` | Creates the field for the column (or the action value) `$key`. |
 | `label(string $label)` | The text shown next to the field and used in its error messages. |
 | `required()` | The value must be present and not blank. See [Validation](#validation). |
+| `rule(Closure\|Rule $rule)` | A check of your own, after the built-in ones. Checked on the server only. See [Your own rules](#your-own-rules). |
 | `unique(?string $model = null)` | No other row may hold this value. Checked on the server only. See [Validation](#validation). |
 | `readonly(Closure $readonly)` | Users for whom the closure returns `true` see the field but can't change it. See [Read-only fields](#read-only-fields). |
+| `createOnly()` | Writable on create, read-only once the record is saved. See [Read-only fields](#read-only-fields). |
 | `visible(Closure $visible)` | Users for whom the closure returns `false` don't get the field at all. See [Showing fields conditionally](#showing-fields-conditionally). |
 | `visibleWhen(array $expr)` | Shows the field only while an expression over the form's values holds. See [Showing fields conditionally](#showing-fields-conditionally). |
 | `default(mixed $value)` | The create form's starting value. See [Defaults](#defaults). |
@@ -58,6 +67,7 @@ TextInput::make('sku')->label('SKU')->required()->maxLength(32)->unique(),
 
 | Method | What it does |
 | --- | --- |
+| `minLength(int $min)` | At least `$min` characters, counted as multibyte characters. Also requires a string. |
 | `maxLength(int $max)` | At most `$max` characters, counted as multibyte characters. Also requires a string. |
 
 ## MarkdownEditor
@@ -67,6 +77,35 @@ Text written in Markdown. The value is the Markdown source; nothing is converted
 
 ```php
 MarkdownEditor::make('description')->label('Description')->maxLength(5000),
+```
+
+## RichEditor
+
+Formatted text, edited in a toolbar editor: bold, italic, underline, strikethrough, two heading levels, lists,
+quotes, code and links. The value is HTML. The server keeps only that markup (`p`, `br`, `strong`, `em`, `u`,
+`s`, `code`, `pre`, `blockquote`, `h2`, `h3`, `ul`, `ol`, `li`, `hr`, and `a` with an `http`, `https` or
+`mailto` `href`) and removes the rest, both when a record is saved and when it is sent. So a script, an event
+handler or a `javascript:` link never reaches the browser, whatever path wrote the column.
+`RichEditor` extends `TextInput`, so it has `maxLength()` too.
+
+```php
+RichEditor::make('about')->label('About'),
+```
+
+## CodeEditor
+
+Source code or other plain text, kept exactly as typed and shown in a monospace font. `language()` names
+what the code is written in, as a hint for highlighting.
+
+```php
+CodeEditor::make('integration')->label('Integration settings')->language('json'),
+```
+
+`json()` edits a whole JSON column (cast to `array`) as JSON text: the editor shows the value formatted, what is
+typed must be valid JSON, and it is stored decoded. An empty editor stores null.
+
+```php
+CodeEditor::make('options')->label('Options')->json(),
 ```
 
 ## NumberInput
@@ -84,6 +123,34 @@ NumberInput::make('quantity')->label('Quantity')->required()->min(0),
 | `min(int\|float $min)` | The value must be at least `$min`. Also requires a number. |
 
 There is no `max()`.
+
+## DatePicker
+
+A day without a time, such as a due date or a birthday. The value is `YYYY-MM-DD` on the wire and in the
+column, and no time zone ever shifts it. Any column the database reads as a date works: a `date` cast, a
+`datetime` cast, a plain string.
+
+```php
+DatePicker::make('placed_on')->label('Placed on'),
+```
+
+The value must be a real calendar date written exactly as `YYYY-MM-DD`: `2026-02-30` and `07.12.2026` are
+refused. In an [import](./actions), a cell may also be a spreadsheet date or text such as `07.12.2026`.
+
+## DateTimePicker
+
+A moment, such as when an order shipped. The frontend shows and takes it in the user's time zone; on the wire
+it is ISO 8601 in UTC (`2026-12-07T08:15:30Z`), and in the column it is the wall time in the app's time zone
+(`app.timezone`), as Eloquent writes any date.
+
+```php
+DateTimePicker::make('shipped_at')->label('Shipped at'),
+```
+
+The value must end in `Z`; any fraction of a second is accepted and dropped when the value is shown again.
+
+`timezone('Europe/Kyiv')` shows and takes the moment in that zone for every user, such as a store's opening
+hours. It wins over the panel's [`kabinet.timezone`](./#time-zone); the value on the wire stays in UTC.
 
 ## Toggle
 
@@ -203,6 +270,7 @@ RelationshipSelect::make('supplier_id')->relationship('supplier', 'name')->label
 | Method | What it does |
 | --- | --- |
 | `relationship(string $relationship, string $title)` | The model's belongs-to relation, and the related column people know a record by. |
+| `multiple()` | Picks several records of a many-to-many relation instead (see below). |
 
 The user can only pick, and only save, a record that the related model's policy `scope` lets them see.
 With `dependsOn()`, each parent narrows the options by a column of the related table with the parent's
@@ -211,10 +279,51 @@ parent with no value narrows nothing.
 
 The value travels as a string, whatever the column type (see the protocol's rule on keys).
 
+### Several records: `multiple()`
+
+With `multiple()` the field edits a many-to-many relation (`BelongsToMany`, or a `MorphToMany`): its value is the keys of the linked
+records, as a list of strings. It is no column: saving links the records picked and unlinks the rest, after the
+record itself is saved, so it works in a create form too.
+
+```php
+RelationshipSelect::make('products')->relationship('products', 'name')->label('Products')->multiple(),
+```
+
+The form shows, and a save unlinks, only records the related model's policy `scope` lets the user see: a link to
+a record they can't see stays. A save without the field leaves the links as they are. The panel checks at boot
+that the relation is many-to-many.
+
 ::: warning
 `RelationshipSelect` needs a resource form. It doesn't work in an action form: submitting such a form
 throws.
 :::
+
+## MorphToSelect
+
+A morph-to relation (`morphTo`): a record of one of several resources. The user picks the type, then a record of
+it, searched on the server as in a `RelationshipSelect`.
+
+```php
+MorphToSelect::make('referrer')->label('Referred by')
+    ->types([CustomerResource::class => 'name', SupplierResource::class => 'name']),
+```
+
+| Method | What it does |
+| --- | --- |
+| `types(array $types)` | The resources whose records it may name, each with the column people know a record by. |
+
+The value is `{ type, key }`: the resource's name and the record's key, or `null`. It is stored in the model's
+`{key}_type` and `{key}_id` columns, as `$table->nullableMorphs('referrer')` makes them; the type column holds the
+model's morph class, so a morph map works. When the types' keys differ (integers and UUIDs), make the id column a
+string. Each type's records are the ones its resource lists for the user: a record they can't see is invalid.
+
+To show the record in the table or on the view page, give a column or an entry the same types: it shows the
+record's title, or nothing when the user can't see it. It can't be sorted or searched.
+
+```php
+TextColumn::make('referrer')->label('Referred by')->morph(self::REFERRERS),
+TextEntry::make('referrer')->label('Referred by')->morph(self::REFERRERS),
+```
 
 ## Repeater
 
@@ -234,8 +343,10 @@ Repeater::make('contacts')->label('Contacts')->fields([
 | `minItems(int $min)` | At least `$min` rows. |
 | `maxItems(int $max)` | At most `$max` rows. |
 
-A row field must be a `TextInput`, `MarkdownEditor`, `NumberInput`, `Select` or `Toggle`, with none of
-`visible`, `readonly`, `unique`, `sync`, `default`, `dependsOn` or `visibleWhen`. Anything else throws at boot.
+A row field must be a `TextInput`, `MarkdownEditor`, `NumberInput`, `DatePicker`, `DateTimePicker`, `Select`
+or `Toggle`, with none of `visible`, `readonly`, `unique`, `sync`, `default`, `dependsOn` or `visibleWhen`.
+Anything else throws at boot. A date in a row keeps the protocol's format in the JSON: a day as `YYYY-MM-DD`,
+a moment in UTC.
 The column, the stored shape and the error keys (`contacts.1.name`) are described in
 [Resources](./resources#repeater).
 
@@ -303,6 +414,7 @@ The built-in rules:
 | Method | Rule | Message |
 | --- | --- | --- |
 | `required()` | present and not blank | The :attribute field is required. |
+| `minLength($min)` | a string of at least `$min` characters | The :attribute field must be at least `$min` characters. |
 | `maxLength($max)` | a string of at most `$max` characters | The :attribute field must not be greater than `$max` characters. |
 | `min($min)` | a number of at least `$min` | The :attribute field must be at least `$min`. |
 | `options(…)` | one of the options | The selected :attribute is invalid. |
@@ -325,6 +437,29 @@ required field must be sent. On update it is checked only when the request sends
 A field can be required without `required()`. On create, a column that is `NOT NULL` with no database
 default and no preset must come from the user, so the server requires it rather than fail the insert. A
 `sync()` rule may also make a field required.
+
+### Your own rules
+
+`rule()` adds a check the built-in ones don't cover. The closure gets the value and returns the error message,
+or `null` when the value passes:
+
+```php
+TextInput::make('slug')->label('Slug')->required()->rule(
+    fn (string $slug) => preg_match('/^[a-z0-9-]+$/', $slug) ? null : 'The :attribute may hold only a-z, 0-9 and -.',
+),
+```
+
+`Rules::of()` takes Laravel's own rules, as a string or an array, with Laravel's messages in the app's locale:
+
+```php
+use Kabinet\Laravel\Rules;
+
+TextInput::make('slug')->label('Slug')->rule(Rules::of('alpha_dash|min:3')),
+TextInput::make('url')->label('URL')->rule(Rules::of(['url', 'starts_with:https://'])),
+```
+
+These rules are not in the schema: the user sees them fail only on save. A blank value skips them, as it skips
+every rule except `required()`.
 
 ### Unique
 
@@ -387,7 +522,8 @@ The field shows only when the expression is exactly `true`. The panel checks the
 
 While a field is hidden by its condition, it isn't validated, so a hidden `required()` field can't block a
 save. A hidden field is saved as `null`. That happens on every save of the record, so a value it had before is
-cleared.
+cleared. Two fields keep what they hold instead: a file field keeps its file, and a many-to-many
+field (`multiple()`) its links. Either way, a value sent for a hidden field is ignored.
 
 `visibleWhen()` hides a field; it is not access control. To keep a value from a user, use `visible()`.
 
@@ -400,9 +536,19 @@ user sees the field and its value but can't change it.
 NumberInput::make('price')->label('Price')->readonly(fn (User $user) => $user->role !== Role::Editor),
 ```
 
-The schema marks the field `readonly`, and the server ignores any input for it from that user, without
+The schema marks the field `editable: false`, and the server ignores any input for it from that user, without
 validating it. To make a field read-only depending on the form's values, use a `sync()` rule that returns
 `['readonly' => true]` (see [Resources](./resources#form)).
+
+`createOnly()` makes a field writable on create and read-only after, for a value chosen once, such as a short
+link's slug that links already handed out depend on:
+
+```php
+TextInput::make('slug')->label('Slug')->required()->createOnly(),
+```
+
+The schema marks the field `editable: "create"`, the edit form shows it read-only, and an update ignores its input
+without validating it. A table cell can't edit it: a column's `edit()` naming it fails at startup.
 
 ## Defaults
 

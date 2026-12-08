@@ -52,6 +52,16 @@ class SupplierResource extends Resource
 }
 ```
 
+A constant can't call a translator. To translate the label, the groups or the heading, override the static
+methods that read them, `label()`, `group()` and `heading()` (a page has them too):
+
+```php
+public static function label(): string
+{
+    return __('shop.suppliers');
+}
+```
+
 In `app/Kabinet` the panel finds it by itself (`discover`); elsewhere, register it with `->resource(SupplierResource::class)` (see [Installation](./#installation)).
 
 Some columns must come from the signed-in user, never from the request — a tenant or an author. Return them
@@ -98,7 +108,7 @@ public function form(): Form
 }
 ```
 
-Fields: `TextInput`, `NumberInput`, `Toggle`, `Select`, `RelationshipSelect`, `MarkdownEditor`, `FileUpload`,
+Fields: `TextInput`, `NumberInput`, `Toggle`, `Select`, `RelationshipSelect`, `MarkdownEditor`, `RichEditor`, `CodeEditor`, `FileUpload`,
 `ImageUpload`, `Repeater`. `options()` takes a backed enum class or a list. A failed rule is a `422` with the message
 under the field's name.
 
@@ -377,7 +387,70 @@ A table may open its records differently from the resource's `FORM_MODE`: `formM
 own list and in a drawer from a customer's page:
 
 ```php
-Block::tabs([Block::tab('Orders', [Block::table(OrderResource::NAME, recordFilter: 'customer_id', formMode: 'drawer')])]),
+Block::tabs([Block::tab('Orders', [Block::relation('orders', OrderResource::NAME, formMode: 'drawer')])]),
 ```
 
+### Relation managers
+
+`Block::relation` lists a to-many relation of the page's record with another resource: its table, filters and
+actions, narrowed to the related records. Name the model's relation and the resource that lists its model; the
+panel reads the rest from the relation itself and checks both at boot.
+
+```php
+// Customer: public function orders(): HasMany
+'view' => [Block::infolist(self::NAME), Block::relation('orders', OrderResource::NAME)],
+
+// Product: public function suppliers(): BelongsToMany
+'edit' => [Block::form(self::NAME), Block::relation('suppliers', SupplierResource::NAME)],
+```
+
+- **Has-many** (and morph-many): **+ New** makes a record of the relation, its foreign key (and morph type) set by
+  the server.
+- **Many-to-many**: **Attach** links an existing record and **Detach** unlinks one; the record stays. Both need
+  `update` on the page's record, and offer only records the user may see in the other resource.
+
+The list is the other resource's own: its scope, its policies. `recordFilter` still works for a filter that
+isn't a relation.
+
 For two tables side by side, where picking a row in one filters the other, see [Pages](./pages).
+
+## Extending from another module
+
+In a modular app, one module owns a resource and others add to it: a sales module adds a field to the managers
+of a dealers module, without the dealers module knowing about sales. The owner adds nothing; each other module
+calls `Kabinet::extend()` from its service provider:
+
+```php
+use Kabinet\Extension;
+use Kabinet\Kabinet;
+
+// in the sales module's service provider, register()
+$this->app->extend(Kabinet::class, fn (Kabinet $kabinet) => $kabinet->extend(ManagerResource::class,
+    fn (Extension $e) => $e
+        ->fields(TextInput::make('phone_ext')->label(__('Phone extension')))
+        ->columns(TextColumn::make('phone_ext')->label(__('Phone extension')))
+        ->filters(SelectFilter::make('team')->options(Team::class))
+        ->actions(Action::record('call', fn (Manager $manager) => Telephony::call($manager)))));
+```
+
+What a module adds goes after the resource's own fields, columns, filters and actions, in the order the
+modules registered. To put it somewhere else, the resource places it itself:
+
+```php
+public function form(): Form
+{
+    return Form::make([TextInput::make('name'), ...$this->extensionFields(), TextInput::make('notes')]);
+}
+
+public function table(): Table
+{
+    return Table::make()->columns([TextColumn::make('name'), ...$this->extensionColumns()])
+        ->filters([...$this->extensionFilters()]);
+}
+```
+
+- **Any order.** A module may extend a resource before it is registered, or one that never is (its module is off).
+- **Same access.** Added fields, columns and actions pass the same checks as the resource's own: `visible()`,
+  the policy, `authorize()`.
+- **Clashes fail the boot.** A key the resource or another module already uses is an error that names the class
+  that called `extend`.

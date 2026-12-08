@@ -68,14 +68,37 @@ Form: kabinet.Form{
 	kabinet.Toggle("active").Label("Active"),
 	// More components:
 	kabinet.MarkdownEditor("description").Label("Description"),
+	kabinet.RichEditor("about").Label("About"),
+	kabinet.CodeEditor("integration").Label("Integration settings").Language("json"),
 	kabinet.ImageUpload("photo").Label("Photo").MaxSize(1 << 20),
 	kabinet.FileUpload("spec_sheet").Label("Spec sheet").Accept(".pdf", ".txt").MaxSize(512 << 10),
 },
 ```
 
 Without `Label` a field is labelled from its key: `unit_price` is "Unit price", `category.name` "Category name".
-Columns, filters and infolist entries are labelled the same way. A file or image field takes files up to 10 MB
+Columns, filters and infolist entries are labelled the same way. A `RichEditor`'s value is HTML: the server keeps
+only the editor's markup (paragraphs, `br`, bold, italic, underline, strike, code, `pre`, quotes, `h2`, `h3`, lists,
+`hr` and links to `http`, `https` or `mailto`, with `href` only), both on save and when it sends the value, so HTML
+that reached the column another way is never sent as it is. On the view page, `HtmlEntry` shows such HTML
+formatted, cleaned the same way whatever the column or computed value holds. A `CodeEditor` keeps its text exactly as typed;
+`Language` is only a hint for highlighting. `JSON()` makes it edit a whole JSON column (a `db.JSON[T]`) as JSON
+text: the editor shows the value formatted, what is typed must be valid JSON that fits `T`, and it is stored
+decoded; an empty editor stores null. A `db.JSON[jsontext.Value]` keeps its keys' order; a map's come sorted.
+A file or image field takes files up to 10 MB
 (`kabinet.MaxFileSize`) unless it sets `MaxSize`; a `FileUpload` without `Accept` stops the app at startup.
+
+A file field keeps its files on the panel's disk (the default one, `FILESYSTEM_DISK`) unless it names another
+disk of `config.Filesystems.Disks`, or picks one per record, such as a tenant's:
+
+```go
+kabinet.FileUpload("contract").Accept(".pdf").Disk("s3"),
+kabinet.ImageUpload("logo").DiskOf(func(company *models.Company) string { return "tenant-" + company.Tenant }),
+```
+
+`DiskOf` must pick the same disk for a record every time: the column keeps only the path, so the disk is chosen
+again whenever the file is served, replaced or deleted. `""` is the panel's disk. An upload still waits on the
+panel's disk; the save copies it onto the field's disk at the same path, and the waiting copy goes once the save
+commits.
 
 Validation runs on the server; errors come back per field. `Select[T]` reads its options from a string
 type with `Cases()` and `Label()` methods:
@@ -112,7 +135,9 @@ kabinet.Select[models.StatusReason]("status_reason").Label("Reason").Required().
 ```
 
 The server evaluates `VisibleWhen` and `DependsOn` against every field of the record, those the user can't see
-too (on a create, their `Default`), but never returns or writes a hidden field. When an update changes a field,
+too (on a create, their `Default`), but never returns or writes a hidden field. A field `VisibleWhen` hides
+isn't validated and saves as null, so a hidden `Required()` can't block a save; a file field keeps its file and a
+many-to-many field its links instead, and what was sent for either is ignored. When an update changes a field,
 the fields that read it are checked again with their stored values: only whether they're required and still an
 option, not their own rules, so a value saved before a rule doesn't block an unrelated edit. `Default` takes a
 single value (text, a number, a boolean), and `DependsOn()` with no keys is none.
@@ -131,6 +156,35 @@ func offWithInactiveSupplier(ctx context.Context, user *models.User, values map[
 
 kabinet.Toggle("active").Label("Active").Sync(kabinet.SyncFor(offWithInactiveSupplier), "supplier_id"),
 ```
+
+### Dates
+
+`DatePicker` is a day: `"2026-12-07"`, never shifted by a time zone, in a `date.Date` column (`*date.Date` if
+it may be empty; `go.laravel.com/date`). `DateTimePicker` is a moment: ISO 8601 in UTC with `Z`, in a `time.Time`
+column (`*time.Time`), which the client shows and takes in the user's time zone:
+
+```go
+kabinet.DatePicker("placed_on").Label("Placed on"),
+kabinet.DateTimePicker("shipped_at").Label("Shipped at"),
+```
+
+A day must be a real date written `YYYY-MM-DD` (`2026-02-30` is not), anything else is "The Placed on field must
+be a date (YYYY-MM-DD)."; a moment takes any fraction of a second but no other zone than `Z` ("… must be a date
+and time (ISO 8601 in UTC)."). A moment is saved and sent to the second: `2026-12-07T08:15:30.250Z` comes back
+as `2026-12-07T08:15:30Z`. Laravel Go keeps every time in UTC, so the panel converts nothing. An import also
+reads `07.12.2026` as a day, and `2026-12-07 10:15` (UTC) as a moment. Both may be a Repeater's row fields.
+
+A moment is shown and entered in each user's own time zone, unless the panel names one for everyone
+(`WithTimezone`, see [the introduction](./index)) or a moment names its own with `Timezone`, an IANA name:
+
+```go
+kabinet.DateTimePicker("shipped_at").Label("Shipped at").Timezone("Europe/Kyiv"),
+kabinet.DateColumn("shipped_at").Label("Shipped at").Timezone("Europe/Kyiv"), // implies Time()
+```
+
+`DateColumn`, `DateEntry` and `DateRangeFilter` take it too, and it makes them moments. Only what the client shows
+changes: the wire stays UTC and the server reads and stores moments the same way. A name that isn't an IANA zone
+(`Kyiv`, `""`, `Local`) panics at startup.
 
 ### CheckboxList
 
@@ -211,11 +265,11 @@ A row field that may be left empty needs a pointer type, as a column does. The c
 column, and every row has each field's key, in order; a save keeps only those keys and stores `null` as no rows.
 `MinItems` and `MaxItems` bound the count. The list is checked first, then each row by its fields, as a create
 would check them: an error is keyed `contacts.1.name`. A row field is a `TextInput`, `MarkdownEditor`,
-`NumberInput`, `Select` or `Toggle` with no `Visible`, `ReadOnly`, `Unique`, `Sync`, `Default`, `DependsOn` or
+`NumberInput`, `DatePicker`, `DateTimePicker`, `Select` or `Toggle` with no `Visible`, `ReadOnly`, `Unique`, `Sync`, `Default`, `DependsOn` or
 `VisibleWhen`, and its key is a JSON name of the row type: anything else panics.
 
 On the view page, `TableEntry` shows the rows as a small table, one plain entry (`TextEntry`, `NumberEntry`,
-`BadgeEntry`, `BooleanEntry`) per row key. Its value is the rows, `[]` when there are none, and it is hidden from
+`DateEntry`, `BadgeEntry`, `BooleanEntry`) per row key. Its value is the rows, `[]` when there are none, and it is hidden from
 whoever the Repeater is hidden from:
 
 ```go
@@ -265,12 +319,15 @@ Table: kabinet.Table{
 		kabinet.NumberColumn("price").Label("Price").Sortable().Summarize(kabinet.Sum).Summarize(kabinet.Avg),
 		kabinet.BadgeColumn[models.ProductStatus]("status").Label("Status"),
 		kabinet.BooleanColumn("active").Label("Active"),
+		kabinet.DateColumn("created_at").Label("Created").Sortable().Time(),
 	},
 	// Optional:
 	PerPageOptions: []int{10, 25, 50, 100},
 	Refresh:        60, // reload every 60 seconds
 },
 ```
+
+A `DateColumn` (and a `DateEntry` on the view page) shows a day, or with `Time()` a moment in the user's time zone.
 
 `PerPage` (10 unless set) is 1 to 100, as a client's `per_page` is; another value stops the app at startup.
 Summaries are counted over every filtered row, not just the current page.
@@ -365,8 +422,21 @@ Filters: []*kabinet.Filter{
 	kabinet.SelectFilter[models.ProductStatus]("status").Label("Status"),
 	kabinet.RelationshipFilter(category).Label("Category"),
 	kabinet.RangeFilter("price").Label("Price"),
+	kabinet.DateRangeFilter("placed_on").Label("Placed on"),
+	kabinet.DateRangeFilter("shipped_at").Label("Shipped at").Time(),
 },
 ```
+
+A `RangeFilter` is `filter[price][min]=100&filter[price][max]=500`, either end may be left out. Its bounds are
+whole numbers, as JSON writes them; on a decimal column add `Decimal()` and they may have a fractional part
+(`9.99`; still not `.5`, `1e2` or `007`), bound as text so the database compares them without losing a digit. A
+wrong bound is a `422`: "Must be a number.".
+
+A `DateRangeFilter` is `filter[placed_on][from]=2026-12-01&filter[placed_on][before]=2026-12-08`: `from` inclusive,
+`before` exclusive, either may be left out. Its bounds are days, or with `Time()` moments (the client turns the
+days a user picks into the moments they begin in the user's time zone); a day on a date-time column is its
+midnight. A wrong bound is a `422`: "Must be a date (YYYY-MM-DD).", "Must be a date and time (ISO 8601 in UTC).",
+"Unknown range end `to`; use from or before.".
 
 To put a filter in a column's header instead of the filter bar, name it on the column:
 
@@ -378,8 +448,9 @@ kabinet.BadgeColumn[models.ProductStatus]("status").Label("Status").Filter("stat
 depend on it).
 
 Any filter may take `Query(fn)` to narrow the records by your own condition instead of `where key …`. The filter
-still checks the value first, then `fn` gets it: a `bool`, an option's value, a related key, or a `kabinet.Range`
-(`Min`, `Max`, each `*int64`). The condition is grouped, so an `OR` in it stays inside the user's scope. See
+still checks the value first, then `fn` gets it: a `bool`, an option's value, a related key, a `kabinet.Range`
+(`Min`, `Max`, each `*int64`; of a `Decimal()` one a `kabinet.DecimalRange`, each `*string`) or a `kabinet.DateRange` (`From`, `Before`, each `*time.Time`; a day is its midnight
+in UTC). The condition is grouped, so an `OR` in it stays inside the user's scope. See
 Computed columns.
 
 The table's search box searches every `Searchable()` column, ignoring case; `%`, `_` and `\` in the search are
@@ -458,6 +529,45 @@ kabinet.RelationshipSelect(supplier).Label("Supplier").DependsOn("category_id"),
 The options endpoint checks each `depends[...]` value against the parent's own options (a related record the
 user may see, or one of a select's options): for one the parent doesn't offer it answers no options.
 
+To pick several records of a many-to-many relation, hand the select a `BelongsToMany`: the field's value is the
+linked records' keys, and a save links the records picked and unlinks the rest, once the record itself is saved.
+
+```go
+products := kabinet.BelongsToMany[models.Supplier]("products", "name", models.ProductsOf)
+
+kabinet.RelationshipSelect(products).Label("Products"),
+kabinet.RelationshipColumn(products).Label("Products").Searchable(),
+```
+
+The form shows, and a save unlinks, only records the related scope lets the user see: a link to a record they
+can't see stays. A save without the field leaves the links as they are.
+
+Its column, `products.name`, is a list of the linked records' titles the user may see, ordered by title (`[]`
+for none), loaded for the whole page in one query. Searchable, it matches a row when any of those titles does.
+
+A morph-to relationship, such as a customer's `referrer`, names a record of one of several resources: the user
+picks its type, then the record. Each type picks through that resource, as the user sees its records there:
+
+```go
+kabinet.MorphToSelect("referrer", kabinet.Morph("customers", "name"), kabinet.Morph("suppliers", "name")).Label("Referred by"),
+```
+
+The value is `{"type": "suppliers", "key": "…"}` (a resource's name and a record key) or null. The model stores it
+in two nullable text fields, `referrer_type` and `referrer_id` (`*string`): the type as the framework's morph name
+of the resource's model (`model.MorphName`), the id as text, so the types may have keys of any kind. A stored type
+the field doesn't offer reads as null. Each type's options come from the field's options URL with `?type=`.
+
+A column or an entry shows the record by its title with `Morph` and the same types:
+
+```go
+kabinet.TextColumn("referrer").Label("Referred by").Morph(kabinet.Morph("customers", "name"), kabinet.Morph("suppliers", "name")),
+kabinet.TextEntry("referrer").Label("Referred by").Morph(kabinet.Morph("customers", "name"), kabinet.Morph("suppliers", "name")),
+```
+
+The cell is the title, or null for none and for a record the user can't see there; a list loads the titles per type for
+the whole page, as a `To` column does. It reads `referrer_type` and `referrer_id` itself, so it needs no field. Like a
+computed column, it can't be searched, summarized or sorted but by `SortBy`. A `SourceResource` has no morph-to.
+
 For the other direction (a category's products), put the related table on the parent's screen, limited to
 the parent record:
 
@@ -472,8 +582,72 @@ Pages: kabinet.Pages{
 
 A table may open its records differently from the resource's `FormMode`: `FormMode` on the block applies to the
 records it opens, their edit form and its **+ New**. Orders can open as pages from their own list and in a drawer
-from a customer's page: `kabinet.TableBlock("orders").RecordFilter("customer_id").FormMode(kabinet.FormDrawer)`.
+from a customer's page: `kabinet.RelationBlock[models.Customer, models.Order]("orders", "orders").FormMode(kabinet.FormDrawer)`.
+
+### Relation managers
+
+`RelationBlock` lists a to-many relation of the page's record with another resource: its table, filters and
+actions, narrowed to the related records. Name the model's relation (its field's name in snake case, as the
+framework names it) and the resource that lists its model; the type arguments are the two models, which Go
+needs to query the relation. The panel reads the rest from the relation's tag and checks it all at startup.
+
+```go
+// Customer: Orders []Order `model:"has_many"`
+View: []*kabinet.Block{kabinet.InfolistBlock("customers"), kabinet.RelationBlock[models.Customer, models.Order]("orders", "orders")},
+
+// Product: Suppliers []Supplier `model:"belongs_to_many"`
+Edit: []*kabinet.Block{kabinet.FormBlock("products"), kabinet.RelationBlock[models.Product, models.Supplier]("suppliers", "suppliers")},
+```
+
+- **Has-many** (and morph-many): **+ New** makes a record of the relation, its foreign key (and morph type) set by
+  the server.
+- **Many-to-many** (`belongs_to_many`, `morph_to_many`, `morphed_by_many`): **Attach** links an existing record and
+  **Detach** unlinks one; the record stays. Both need `CanUpdate` on the page's record, and offer only records the
+  user may see in the other resource.
+
+The list is the other resource's own: its scope, its policies. `RecordFilter` still works for a filter that
+isn't a relation.
 
 ::: tip
 Keys are strings in the protocol whatever the column type: the demo's suppliers use UUIDs.
 :::
+
+## Extending from another module
+
+In a modular app, one module owns a resource and others add to it: a sales module adds a field to the managers
+of a dealers module, without the dealers module knowing about sales. The owner adds nothing; the other module
+gives `kabinet.New` an extension of the resource, by its name:
+
+```go
+// in the sales module
+func ManagerExtension() *kabinet.Extension[models.Manager, models.User] {
+	return kabinet.Extend(kabinet.Extension[models.Manager, models.User]{
+		Resource: "managers",
+		Fields:   kabinet.Form{kabinet.TextInput("phone_ext").Label("Phone extension")},
+		Columns:  []*kabinet.Column{kabinet.TextColumn("phone_ext").Label("Phone extension")},
+		Filters:  []*kabinet.Filter{kabinet.BooleanFilter("on_call")},
+		Actions:  []*kabinet.Action[models.Manager, models.User]{call},
+	})
+}
+
+// in the app
+panel := kabinet.New(dealers.Managers(), sales.ManagerExtension())
+```
+
+What a module adds goes after the resource's own fields, columns, filters and actions, in the order `New` gets
+the extensions. To put it somewhere else, the resource places it itself:
+
+```go
+Form: kabinet.Form{kabinet.TextInput("name"), kabinet.ExtensionFields(), kabinet.TextInput("notes")},
+Table: kabinet.Table{
+	Columns: []*kabinet.Column{kabinet.TextColumn("name"), kabinet.ExtensionColumns()},
+	Filters: []*kabinet.Filter{kabinet.ExtensionFilters()},
+},
+```
+
+- **Any order.** An extension may come before its resource in `New`, or name one the panel doesn't have (its
+  module is off).
+- **Same access.** Added fields, columns and actions pass the same checks as the resource's own: `Visible`, the
+  abilities, `Authorize`.
+- **Clashes fail the startup.** A key the resource or another module already uses panics, naming the function
+  that called `Extend`.

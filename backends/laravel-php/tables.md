@@ -43,6 +43,7 @@ public function table(): Table
 | --- | --- |
 | `columns(array $columns)` | adds columns, in display order; call it again to add more |
 | `filters(array $filters)` | adds filters, in display order |
+| `defaultSort(string $column, string $direction = 'asc')` | the order when the client asks for none; see [Sorting](#sorting) |
 | `perPage(int $perPage)` | the page size when the client asks for none: 1 to 100, default `10` |
 | `perPageOptions(array $sizes)` | the page sizes the UI offers; must include `perPage` |
 | `refresh(int $seconds)` | the client reloads the page it shows every N seconds while it is on screen |
@@ -103,6 +104,21 @@ NumberColumn::make('price')->label('Price')->sortable()
 | --- | --- |
 | `summarize(Summary $summary)` | shows `Summary::Sum` or `Summary::Avg` under the column; call once per summary; see [Summaries](#summaries) |
 
+### DateColumn
+
+A day, or with `time()` a moment shown in the user's time zone. The row carries `YYYY-MM-DD` or ISO 8601 in
+UTC, whatever the model's cast returns.
+
+```php
+DateColumn::make('placed_on')->label('Placed on')->sortable(),
+DateColumn::make('created_at')->label('Created')->time(),
+```
+
+| Method | Effect |
+| --- | --- |
+| `time()` | the value is a moment, not a day |
+| `timezone(string $zone)` | a moment shown in this IANA zone for every user, over the panel's [`kabinet.timezone`](./#time-zone); implies `time()` |
+
 ### BadgeColumn
 
 One of fixed options, shown by its label. Use it for status-like columns.
@@ -141,6 +157,14 @@ the user may not see the related record, or there is none, the cell is `null`.
 
 A relation column can be searched, but not sorted: sorting by it needs a join the core doesn't make yet.
 Pair it with a relationship filter (`filter('category_id')`) to let users narrow by it.
+
+On a to-many relation (`products.name` on a belongs-to-many `products`), the cell is a list: the titles of
+the linked records the user may see, ordered by title. The whole page's links load together, and a search
+matches a row when any of its titles does.
+
+```php
+TextColumn::make('products.name')->label('Products')->searchable(),
+```
 
 A column can also show a record of another resource by its key, whatever that resource's source:
 `TextColumn::make('warehouse')->to(WarehouseResource::class, 'name')`. See
@@ -234,7 +258,30 @@ RangeFilter::make('price')->label('Price'),
 
 The request sends `filter[price][min]=100&filter[price][max]=500`. Either end may be left out; an empty range
 matches everything. Each end must be an integer written as JSON writes it: `1.5`, `1e2` and `007` are
-refused. The filter compares integers only, so it suits integer columns.
+refused. For a decimal column, add `decimal()`: an end may then have a fractional part, such as `9.99`.
+Use it only on a decimal column: a database won't compare an integer column with `1.5`.
+
+```php
+RangeFilter::make('total')->label('Total')->decimal(),
+```
+
+### DateRangeFilter
+
+The days from one date up to another, or with `time()` the moments in between.
+
+```php
+DateRangeFilter::make('placed_on')->label('Placed on'),
+DateRangeFilter::make('shipped_at')->label('Shipped at')->time(),
+```
+
+The request sends `filter[placed_on][from]=2026-12-01&filter[placed_on][before]=2026-12-08`: `from` is
+inclusive and `before` exclusive, so that is the first week of December. Either end may be left out. The
+user picks days, inclusive on both ends; the frontend sends the day after the last one as `before`.
+
+The ends are days (`YYYY-MM-DD`), or with `time()` moments in UTC (`2026-11-30T22:00:00Z`): the frontend sends
+the moment each picked day begins in the user's time zone. Days on a date-time column without `time()` are
+the app's time zone's days. `timezone('Europe/Kyiv')` picks the days in that zone instead, over the panel's
+[`kabinet.timezone`](./#time-zone); it implies `time()`.
 
 ### TrashedFilter
 
@@ -299,6 +346,23 @@ NumberColumn::make('orders')->label('Orders')
 ```
 
 The direction reaches your closure only as one of those two words.
+
+### Default sort
+
+Without `sort`, rows come in key order. `defaultSort` picks another order; the column must be `sortable()`,
+or the panel fails at boot. A client's `sort` still wins.
+
+```php
+Table::make()
+    ->columns([
+        TextColumn::make('id')->label('ID')->sortable(),
+        TextColumn::make('number')->label('Number')->sortable(),
+    ])
+    ->defaultSort('id', 'desc');
+```
+
+The UI marks that column as sorted. A column named after the model's key (`id` here) shows the key, so the
+UI drops its own `#` column.
 
 ## Paging
 
@@ -391,6 +455,7 @@ Block::table('products', filters: ['status' => 'draft'], actions: ['reprice']),
 | `filters` | fixed `filter[…]` values the UI hides |
 | `actions` | which of the resource's actions the table offers; all when absent |
 | `recordFilter` | on a resource's view or edit page: the filter that gets the page record's key |
+| `Block::relation($relation, $resource)` | on a resource's view or edit page: the record's to-many relation, listed by `$resource` ([Relation managers](./resources#relation-managers)) |
 | `id` | names the table for other blocks: a detail table's `master`, a metric's `table` |
 | `master` | from `Block::master($id, $filter)`: the selected row of table `$id` goes into filter `$filter` |
 | `formMode` | `page`, `modal` or `drawer`: how records opened from this table show |
@@ -408,7 +473,7 @@ like any other filter. What a user may see is the policy's `scope`.
 drawer:
 
 ```php
-Block::table(OrderResource::NAME, recordFilter: 'customer_id', formMode: 'drawer'),
+Block::relation('orders', OrderResource::NAME, formMode: 'drawer'),
 ```
 
 ## The list request

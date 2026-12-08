@@ -95,8 +95,9 @@ for a source of your own that has them all at hand.
 ## Columns and filters by key
 
 A custom table names its columns and filters by key, not by a model's field: `TextColumn::key("customer")`,
-`NumberColumn::key("orders")`, `BadgeColumn::key::<OrderStatus>("status")`; `SelectFilter::key::<OrderStatus>`,
-`BooleanFilter::key`, `RangeFilter::key::<T>`. The infolist the same: `TextEntry::key`, `BadgeEntry::key::<T>`.
+`NumberColumn::key("orders")`, `BadgeColumn::key::<OrderStatus>("status")`, `DateColumn::key("due")` (`.time()` for a
+moment); `SelectFilter::key::<OrderStatus>`, `BooleanFilter::key`, `RangeFilter::key::<T>`. The infolist the same:
+`TextEntry::key`, `DateEntry::key`, `BadgeEntry::key::<T>`.
 Key columns and filters are a custom source's: on a model's table they fail the boot, and a model's own columns
 and filters (a query, a relationship, `computed`) don't fit a custom table: its record isn't a `Model`.
 

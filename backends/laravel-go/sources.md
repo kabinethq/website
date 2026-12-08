@@ -85,7 +85,7 @@ resource has no global search either.
 | `PerPage` | the page size; `0` when the table is unpaged: every row |
 | `Sort`, `Descending` | the column key to order by (`""`: the source's own order), and its direction |
 | `Search` | the search text, or `""` |
-| `Filter` | each used filter's value: a `BooleanFilter` gives a `bool`, a `SelectFilter` the option's value, a `RangeFilter` a `kabinet.Range` |
+| `Filter` | each used filter's value: a `BooleanFilter` gives a `bool`, a `SelectFilter` the option's value, a `RangeFilter` a `kabinet.Range` (`Decimal()`: a `kabinet.DecimalRange`), a `DateRangeFilter` a `kabinet.DateRange` |
 | `Searchable` | the keys of the searchable columns |
 | `Summaries` | the summaries the table shows, by column key |
 

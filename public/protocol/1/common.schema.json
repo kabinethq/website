@@ -24,6 +24,12 @@
       "format": "date",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
+    "TimeZone": {
+      "title": "TimeZone",
+      "description": "An IANA time zone (`Europe/Kyiv`, `UTC`) moments are shown and entered in: a field's `props.timezone`, else the bootstrap's (the panel's), else the user's own. The wire value stays a `Moment` in UTC.",
+      "type": "string",
+      "minLength": 1
+    },
     "Scalar": {
       "title": "Scalar",
       "description": "A single value: records are flat, a relation's column comes as its own `relation.column` key.",
@@ -36,7 +42,7 @@
     },
     "Rows": {
       "title": "Rows",
-      "description": "A Repeater's value: its rows in order, each a flat object of its fields' values. Empty when it has none, never null.",
+      "description": "A Repeater's or a Builder's value: its rows in order, each a flat object of its fields' values (a Builder's row also has its block's `type`). Empty when it has none, never null.",
       "type": "array",
       "items": {
         "type": "object",
@@ -53,9 +59,28 @@
         "type": "string"
       }
     },
+    "Morphed": {
+      "title": "Morphed",
+      "description": "A MorphToSelect's value: the record's type (a resource's name) and its key. Null when it names none.",
+      "type": "object",
+      "required": [
+        "type",
+        "key"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "$ref": "#/$defs/Key"
+        }
+      },
+      "additionalProperties": false
+    },
     "FieldValue": {
       "title": "FieldValue",
-      "description": "A record's value: a Scalar, a CheckboxList's ticked values, or a Repeater's Rows.",
+      "description": "A record's value: a Scalar, a CheckboxList's ticked values, a Repeater's Rows, or a MorphToSelect's type and key.",
       "anyOf": [
         {
           "$ref": "#/$defs/Scalar"
@@ -65,6 +90,9 @@
         },
         {
           "$ref": "#/$defs/Rows"
+        },
+        {
+          "$ref": "#/$defs/Morphed"
         }
       ]
     },

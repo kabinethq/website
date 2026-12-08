@@ -57,6 +57,7 @@ To limit the whole page to some users, set `Authorize`. Others don't see it in t
 | `Tabs(Tab(label, children...)...)` | one tab per group of blocks |
 | `TableBlock(resource)` | a resource's table: `.Filter(key, value)`, `.Actions(names...)` |
 | `FormBlock(resource)`, `InfolistBlock(resource)` | a resource's form or view |
+| `RelationBlock[P, R](relation, resource)` | on a resource's view or edit screen: the record's to-many relation ([Relation managers](./resources#relation-managers)) |
 | `ActionsBlock(resource, names...)` | buttons for those actions |
 | `MetricBlock(name)` | a metric, see below |
 

@@ -1,6 +1,6 @@
 # Roles and permissions
 
-Roles and permissions come with the kabinet Pro package `kabinet/rbac`. You give users roles in the panel itself,
+Roles and permissions come with the package `kabinet/rbac`. You give users roles in the panel itself,
 and each role grants a set of permissions. The package builds the list of permissions from your resources, actions
 and pages, so you don't declare them twice.
 
@@ -16,41 +16,43 @@ RBAC sits in front of your policies; it doesn't replace them:
 
 ## Installation
 
-`kabinet/rbac` is part of kabinet Pro, licensed separately. With access to the Pro packages:
+Install its Laravel adapter; it brings `kabinet/rbac` with it:
 
 ```bash
-composer require kabinet/rbac
+composer require kabinet/rbac-laravel
 php artisan migrate
 ```
 
 Its service provider is auto-discovered. The migration adds the `kabinet_roles`, `kabinet_role_user` and `kabinet_users` tables.
 
-Enable RBAC where you build the panel, after the last resource and page, and register the roles resource:
+Enable RBAC where you build the panel, after the last resource and page. The roles resource comes with it, under
+**Access** in the menu (a resource of your own named `roles` takes its place):
 
 ```php
-use Kabinet\Rbac\Laravel\RoleResource;
 use Kabinet\Rbac\Rbac;
 use Kabinet\Rbac\Store;
 
-$this->app->singleton(Panel::class, function () {
-    $panel = (new Panel)
+$this->app->singleton(Kabinet::class, function () {
+    $kabinet = (new Kabinet)
         ->allow(fn (User $user) => $user->is_staff)
-        ->discover(app_path('Kabinet'), 'App\Kabinet')
-        ->resource(RoleResource::class);
-    Rbac::enable($panel, app(Store::class));
+        ->discover(app_path('Kabinet'), 'App\Kabinet');
+    Rbac::enable($kabinet, app(Store::class));
 
-    return $panel->validate();
+    return $kabinet->validate();
 });
 ```
 
 Then give yourself every permission:
 
 ```bash
-php artisan kabinet:super-admin you@example.com
+php artisan kabinet:user --admin you@example.com
 ```
 
 The command creates a `Super admin` role on first use and gives it to that user. Hand out the other roles in the
 panel, under **Access → Roles**.
+
+Its menu, forms and permission names come in English and Ukrainian, by the app's locale. Another language, or
+other words: add the English text as keys to the app's `lang/<locale>.json`, which wins.
 
 ## Permissions
 
@@ -139,14 +141,10 @@ By default the panel signs in your app's users. To keep admins apart from them, 
 'users' => 'kabinet',
 ```
 
-The package defines a `kabinet` user provider, and the `kabinet` guard then signs in `Kabinet\Rbac\Laravel\Admin` from the `kabinet_users` table. Register their
-resource next to the roles:
+The package defines a `kabinet` user provider, and the `kabinet` guard then signs in `Kabinet\Rbac\Laravel\Admin` from the `kabinet_users` table. Their
+resource, **Access → Admins**, comes with them.
 
-```php
-$panel->resource(RoleResource::class)->resource(AdminResource::class);
-```
-
-`kabinet:super-admin` creates the first admin. It asks for a name and a password. The admins form uses a
+`kabinet:user` creates a missing admin, asking for a name and a password; `--admin` also makes them a super admin. The admins form uses a
 [`Password`](./fields#password) field: it never shows the stored password, and blank keeps the current one.
 
 Your `allow()` rule still runs. With the panel's own users, `fn ($admin) => true` is usually enough.

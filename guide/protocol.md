@@ -26,11 +26,20 @@ resources and pages never touch the protocol directly.
   and so are foreign keys and `ids` lists. The backend decides what a key looks like; a key it cannot read
   is a `404`.
 - **Dates are ISO 8601.** A moment is in UTC with `Z` (`2026-12-03T10:15:30Z`, fractional seconds optional);
-  a day is `YYYY-MM-DD`. The frontend shows moments in the user's time zone and days without shifting.
+  a day is `YYYY-MM-DD`. Days are never shifted. Moments are shown and entered in a time zone: the field's
+  `props.timezone`, else the panel's `timezone` from the bootstrap, else the user's own. The zone never changes
+  the wire value, which stays in UTC. A date range filter (`DateRangeFilter`) takes `filter[key][from]`
+  (inclusive) and `filter[key][before]` (exclusive): days, or with `time` moments, which the frontend works out
+  from the days the user picks, in that same zone.
+- **Language:** the bootstrap's `locale` (BCP 47) names the language the backend writes labels and messages in;
+  the frontend shows its own text in it. Text keeps no translation keys on the wire: the backend sends it
+  translated.
 - **Validation errors:** `422 { message, errors }`, exactly one message per field. A Repeater's row
   error is keyed `key.index.field` (`contacts.0.name`).
-- **Values are scalars, except a Repeater's:** a list of rows (`Rows`), each a flat object of its fields'
-  values, `[]` when empty, never `null`.
+- **Values are scalars, except a Repeater's or a Builder's:** a list of rows (`Rows`), each a flat object of its
+  fields' values, `[]` when empty, never `null`. A Builder's row also has `type`, the name of its block.
+  A MorphToSelect's value is `{ type, key }` (`Morphed`): a resource's name and a record's key, or `null`; each
+  type's options come from its own `optionsUrl` (the field's, with `?type=`).
 - **A record is an envelope.** `{ id, title?, values, display?, can, version, trashed? }`: the field values apart
   from what the server says about the record, so a field may be called anything. `title` is the record's title, as
   global search shows it. A create sends `{ values }`, an update `{ values, version }`, a record action
@@ -55,6 +64,13 @@ resources and pages never touch the protocol directly.
   menu from them. An `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
 - **A table may open records its own way.** A table block's `form_mode` (`page`, `modal`, `drawer`) beats the
   resource's for the records it opens, their form and its "+ New": a list opening pages, a relation manager drawers.
+- **A relation manager lists a record's relation.** A table block's `relation` names a relation of the page's
+  record. Its requests carry `via[resource]`, `via[record]` and `via[relation]` (the page's resource, its record's
+  key, the relation): the list, an action over `all` and a standalone action's `query`, and a create. The server
+  lists only the record's related records among those the user may see, and a create through it joins them:
+  `has_many` sets the foreign key (a morph's type and key too), `many_to_many` attaches the new record. A
+  `many_to_many` relation is linked and unlinked at `…/records/{id}/relations/{relation}/attach` and `/detach`
+  (`{ ids }`), with candidates at `/options`; both need `update` on the record.
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.
 - **Sessions, not tokens.** The panel is a same-site SPA: framework session plus CSRF
   (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header).

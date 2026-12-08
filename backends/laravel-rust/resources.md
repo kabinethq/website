@@ -107,19 +107,38 @@ fn form() -> Form<Product, User> {
 
 | Field | Column type |
 | --- | --- |
-| `TextInput`, `MarkdownEditor` | `String`, `Option<String>` |
+| `TextInput`, `MarkdownEditor`, `RichEditor`, `CodeEditor` | `String`, `Option<String>` |
 | `NumberInput` | `i32`, `i64`, `f64` and their `Option` |
 | `Toggle` | `bool` |
+| `DatePicker` | `civil::Date`, `Option<civil::Date>`: a day, `2026-12-07`, see [Dates](#dates) |
+| `DateTimePicker` | `Timestamp`, `Option<Timestamp>`: a moment, ISO 8601 in UTC, see [Dates](#dates) |
 | `Select`, `Select::optional` | an enum that implements `kabinet::options::Options` |
 | `RelationshipSelect` | a foreign key, see [Relationships](#relationships) |
 | `CheckboxList` | `Option<serde_json::Value>` (a JSON column), see [Checkbox list](#checkbox-list) |
 | `Password` | `PasswordHash`, `Option<PasswordHash>`, see [Password](#password) |
 | `FileUpload`, `ImageUpload` | `Option<String>`: the column keeps the stored file |
 
+A `RichEditor`'s value is HTML, and only the editor's markup is kept: `p`, `br`, `strong`, `em`, `u`, `s`, `code`,
+`pre`, `blockquote`, `h2`, `h3`, `ul`, `ol`, `li`, `hr`, and `a` with an `http`, `https` or `mailto` `href`.
+Anything else is removed when it is saved and when it is sent, so HTML that reached the column another way never
+reaches the browser. A `CodeEditor` keeps its text exactly as typed; `.language("json")` is a hint for
+highlighting, not checked.
+
 A field, column, filter or entry without `label()` is labelled from its key: `unit_price` is "Unit price".
 A file field takes 10 MB unless it sets `max_size()`, and a `FileUpload` needs `accept()`: without it the
 app stops at startup, since the field would refuse every file. Uploads no save took are deleted after a
 day (`kabinet:prune-uploads`).
+
+A file field keeps its files on the panel's disk, the default storage disk, unless it names another:
+`.disk("archive")`, a disk of `config.filesystems`. `.disk_for(|product: &Product| ...)` picks one per record,
+such as a tenant's (`None`: the panel's); it must pick the same disk for a record every time, since the column
+keeps only the file, not its disk. Uploads always wait on the panel's disk: a save copies the file onto the
+field's disk and deletes the panel's copy once it commits. Serving the file, replacing it and deleting the
+record for good use the field's disk.
+
+```rust
+config.filesystems.add_disk("archive", LocalDisk::new("storage/app/archive"));
+```
 
 A `Select` takes its options from the enum, so the labels live in one place:
 
@@ -143,11 +162,47 @@ Select::optional(Product::status_reason)
     .options_when("status", Archived, &[Discontinued, Seasonal])
 ```
 
+A field `visible_when` hides isn't checked and saves null, so a hidden `required` never blocks a save. A file
+field (`FileUpload`, `ImageUpload`) keeps its file and a many-to-many field (`RelationshipSelect::multiple`) its
+links instead; either way, input sent for a hidden field is ignored.
+
 ::: tip
 When a field's state needs the database, use `Form::synced(field, &["supplier_id"], rule)` instead. The
 server decides the state (`FieldState::fixed(false)`, `FieldState::required()`) while the user types, and
 again on save.
 :::
+
+### Dates
+
+A `DatePicker` edits a day (`table.date("placed_on")`, a `civil::Date` column), a `DateTimePicker` a moment
+(`table.timestamp("shipped_at")`, a `Timestamp` column):
+
+```rust
+.field(DatePicker::new(Order::placed_on).label("Placed on"))
+.field(DateTimePicker::new(Order::shipped_at).label("Shipped at"))
+```
+
+A day is `YYYY-MM-DD`, a real calendar date, never shifted by a time zone; anything else is "The Placed on
+field must be a date (YYYY-MM-DD)." A moment is ISO 8601 in UTC with `Z`, such as `2026-12-07T08:15:30Z`.
+It takes any fraction of a second and keeps the second: the column stores it, and every record shows it,
+without the fraction. An offset other than `Z` is "The Shipped at field must be a date and time (ISO 8601
+in UTC)." The client shows a moment, and takes it, in the user's time zone, or the panel's when the app
+sets one (see [Time zone](./index#time-zone)).
+
+A moment can name its own IANA zone, which wins over the panel's for every user. It changes only how the
+client shows and takes the moment; the value stays in UTC:
+
+```rust
+.field(DateTimePicker::new(Order::shipped_at).label("Shipped at").timezone("Europe/Kyiv"))
+.column(DateColumn::new(Order::shipped_at).label("Shipped at").timezone("Europe/Kyiv"))
+.entry(DateEntry::new(Order::shipped_at).label("Shipped at").timezone("Europe/Kyiv"))
+.filter(DateRangeFilter::new(Order::shipped_at).label("Shipped at").timezone("Europe/Kyiv"))
+```
+
+Only a `Timestamp` column takes `timezone`: on a day's column or entry it doesn't compile, and on a range
+of days it panics. A name that isn't in the time zone database, spelled as it is there, panics at startup:
+"Time zone `Kyiv`: expected an IANA name, such as `Europe/Kyiv` or `UTC`." On a custom source's
+`DateColumn::key` or `DateEntry::key`, `timezone` makes the value a moment, as `.time()` does.
 
 ### Your own component
 
@@ -195,7 +250,8 @@ A save stores only the row fields' keys, and `null` stores no rows. The server c
 (`required`, `min_items`, `max_items`), then each row by its fields, as on a create; a row's error is keyed
 `contacts.0.name`. A row field that isn't required accepts `null`.
 
-Row fields are `TextInput`, `MarkdownEditor`, `NumberInput`, `Select` or `Toggle`, with a `component` if you
+Row fields are `TextInput`, `MarkdownEditor`, `NumberInput`, `DatePicker`, `DateTimePicker`, `Select` or
+`Toggle` (`DatePicker::named::<Option<Date>>("due")`), with a `component` if you
 like. Other fields, and `visible` or `readonly` on a row field, don't compile; `visible_when`, `depends_on` and
 `default` on a row field panic at startup.
 
@@ -253,10 +309,14 @@ fn table() -> Table<Product, User> {
 
 | Column | Shows |
 | --- | --- |
-| `TextColumn` | text; `TextColumn::relationship` shows the related record's title |
+| `TextColumn` | text; `TextColumn::relationship` shows the related record's title, `TextColumn::to_many` the related records' |
 | `NumberColumn` | a number; `.summarize(Summary::Sum)` or `Summary::Avg` adds a total over the filtered rows |
 | `BooleanColumn` | yes or no |
 | `BadgeColumn` | an `Options` enum, by its label |
+| `DateColumn` | a day (`civil::Date`), or a moment (`Timestamp`) in the user's time zone: the column's type decides |
+
+The view page's `DateEntry::new(Order::shipped_at)` shows a day or a moment the same way.
+`HtmlEntry::new(Supplier::about)` shows a `RichEditor`'s HTML formatted, cleaned as the editor's value is when sent.
 
 Any column takes `.width("8rem")`. `.refresh(60)` reloads the rows every 60 seconds.
 
@@ -287,7 +347,7 @@ Relationship columns, columns with a `component`, and infolist entries take `dis
 ### Computed columns
 
 A Repeater's rows show on the view page as a `TableEntry`: one value per row key, each a `TextEntry`,
-`NumberEntry`, `BooleanEntry` or `BadgeEntry` made with `key`. Its value is the rows, `[]` when there are none.
+`NumberEntry`, `DateEntry` (`.time()` for a moment), `BooleanEntry` or `BadgeEntry` made with `key`. Its value is the rows, `[]` when there are none.
 It hides with the Repeater field, and takes `visible` of its own:
 
 ```rust
@@ -367,12 +427,29 @@ Table::new()
     .filter(SelectFilter::new(Product::status).label("Status"))
     .filter(SelectFilter::relationship(Self::category()).label("Category"))
     .filter(RangeFilter::new(Product::price).label("Price"))
+    .filter(DateRangeFilter::new(Order::placed_on).label("Placed on"))
 ```
+
+A `DateRangeFilter` takes `filter[placed_on][from]=2026-12-01&filter[placed_on][before]=2026-12-08`: `from`
+inclusive, `before` exclusive, either may be left out, and a blank one is none. On a `civil::Date` column
+the ends are days; on a `Timestamp` column moments, ISO 8601 in UTC (the schema says `time`), which the
+client works out from the days a user picks in their time zone. A bad end is a `422` on `filter.placed_on`:
+"Must be a date (YYYY-MM-DD).", "Must be a date and time (ISO 8601 in UTC).", or "Unknown range end `to`;
+use from or before."
 
 `query` replaces a filter's own condition (`column = value`, or the range) with yours, for the value the filter
 has checked: `BooleanFilter::new(Product::active).query(|on| ...)`, `SelectFilter::new(..).query(|option| ...)`,
 `RangeFilter::new(..).query(|min, max| ...)`. `computed(key, query)` on each makes a filter with no column of
 its own, such as for a computed column.
+
+A `RangeFilter` takes `filter[price][min]=100&filter[price][max]=500`, either end may be left out. Its ends
+are whole numbers as JSON writes them: `1.5`, `1e2` or `007` is a `422`, "Must be a number.". On a `Decimal`
+column, `.decimal()` takes a fractional part too (`9.99`, not `.5` or `1.`), compared as a decimal, so no digit
+is lost; the schema says `decimal`:
+
+```rust
+.filter(RangeFilter::new(Invoice::total).decimal().label("Total"))
+```
 
 To put a filter in a column's header instead of the filter bar, name it on the column:
 
@@ -483,6 +560,35 @@ category:
 fn supplier() -> Relationship<Product, SupplierResource, Option<Uuid>> {
     Relationship::new(Product::supplier_id, Supplier::name).depends_on(Product::category_id, Supplier::category_id)
 }
+```
+
+To pick several records of a many-to-many relation, use `RelationshipSelect::multiple` with the scope of the
+related records (`S`), the relation and its title column. The field's value is the linked records' keys; a save
+links the records picked and unlinks the rest, once the record itself is saved.
+
+```rust
+.field(RelationshipSelect::multiple::<ProductResource, _>("products", Supplier::products, Product::name).label("Products"))
+```
+
+The form shows, and a save unlinks, only records the related scope lets the user see: a link to a record they
+can't see stays. A save without the field leaves the links as they are.
+
+A morph-to-many relation, a link table that several models share, works the same way with
+`RelationshipSelect::morph_to_many`, named as Laravel names it: `"categorizable"` reads the `categorizables`
+table, whose rows hold the record's morph name (`categorizable_type`), its key as text (`categorizable_id`) and
+the category's key (`category_id`). As text, integer and UUID keys share the table. A relation manager lists the
+same relation with `ToMany::morph_to_many::<Category>("categories", "categorizable")` in `relations`.
+
+```rust
+.field(RelationshipSelect::morph_to_many::<CategoryResource, _>("categories", "categorizable", Category::name).label("Categories"))
+```
+
+A table shows a to-many relation with `TextColumn::to_many`: the row's `products.name` is the list of the titles
+the related scope lets the user see, ordered by title (`[]` for none), loaded for the whole page in one query.
+`searchable` matches a row when any of those titles does.
+
+```rust
+.column(TextColumn::to_many::<ProductResource, _, _>("products", Supplier::products, Product::name).label("Products").searchable())
 ```
 
 The other direction, a category's products, is a relation manager: a table limited to the parent record.

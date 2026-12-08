@@ -25,7 +25,12 @@
           "const": true
         },
         "readonly": {
+          "description": "Deprecated since 1.2, to go in 2.0: `editable: false` says it. A server of 1.0–1.1 sends it, so a client still reads it.",
           "const": true
+        },
+        "editable": {
+          "description": "Absent: writable. `false`: read-only for this user, who sees it; their input is ignored. `\"create\"`: writable on create, read-only on a saved record, whose update ignores its input. Since 1.2.",
+          "enum": [false, "create"]
         },
         "default": {
           "$ref": "common.schema.json#/$defs/Scalar"
@@ -68,13 +73,28 @@
           "$ref": "#/$defs/MarkdownEditor"
         },
         {
+          "$ref": "#/$defs/RichEditor"
+        },
+        {
+          "$ref": "#/$defs/CodeEditor"
+        },
+        {
           "$ref": "#/$defs/NumberInput"
+        },
+        {
+          "$ref": "#/$defs/DatePicker"
+        },
+        {
+          "$ref": "#/$defs/DateTimePicker"
         },
         {
           "$ref": "#/$defs/Select"
         },
         {
           "$ref": "#/$defs/RelationshipSelect"
+        },
+        {
+          "$ref": "#/$defs/MorphToSelect"
         },
         {
           "$ref": "#/$defs/Toggle"
@@ -96,6 +116,9 @@
         },
         {
           "$ref": "#/$defs/Repeater"
+        },
+        {
+          "$ref": "#/$defs/Builder"
         },
         {
           "$ref": "#/$defs/CustomField"
@@ -126,6 +149,10 @@
           ],
           "unevaluatedProperties": false,
           "properties": {
+            "minLength": {
+              "type": "integer",
+              "minimum": 1
+            },
             "maxLength": {
               "type": "integer",
               "minimum": 1
@@ -169,6 +196,79 @@
       "additionalProperties": false,
       "description": "A text field written in Markdown; the value is the Markdown source."
     },
+    "RichEditor": {
+      "title": "RichEditor",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "RichEditor"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Formatted text; the value is HTML. The server keeps only the editor's markup: p, br, strong, em, u, s, code, pre, blockquote, h2, h3, ul, ol, li, hr, and a with an http, https or mailto href. Anything else is removed on save and when sent."
+    },
+    "CodeEditor": {
+      "title": "CodeEditor",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "CodeEditor"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "language": {
+              "type": "string",
+              "minLength": 1,
+              "description": "What the code is written in, such as json, sql or html: a hint for highlighting only."
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Source code or other plain text kept exactly as typed, shown in a monospace font."
+    },
     "NumberInput": {
       "title": "NumberInput",
       "type": "object",
@@ -195,6 +295,67 @@
           "properties": {
             "min": {
               "type": "number"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DatePicker": {
+      "title": "DatePicker",
+      "description": "A day: the value is a `Day` (`2026-12-07`), never shifted by a time zone.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "DatePicker"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "DateTimePicker": {
+      "title": "DateTimePicker",
+      "description": "A moment: the value is a `Moment` in UTC; the client shows and takes it in the field's `timezone`, else the panel's, else the user's own.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "DateTimePicker"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "timezone": {
+              "$ref": "common.schema.json#/$defs/TimeZone"
             }
           }
         }
@@ -241,7 +402,7 @@
     },
     "RelationshipSelect": {
       "title": "RelationshipSelect",
-      "description": "Options come from `optionsUrl` (`?search`, `?value`, `?depends[...]`).",
+      "description": "Options come from `optionsUrl` (`?search`, `?value`, `?depends[...]`). The value is one key, or with `multiple` a list of keys: the records a many-to-many relationship links, saved by linking.",
       "type": "object",
       "required": [
         "key",
@@ -267,10 +428,72 @@
             "optionsUrl": {
               "type": "string",
               "pattern": "^/"
+            },
+            "multiple": {
+              "const": true
             }
           },
           "required": [
             "optionsUrl"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "MorphToSelect": {
+      "title": "MorphToSelect",
+      "description": "A record of one of several resources (a morph-to relationship): a type from `types`, then that type's record, whose options come from the type's `optionsUrl` as a RelationshipSelect's do. The value is `Morphed`, or null.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "MorphToSelect"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "types": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "value",
+                  "label",
+                  "optionsUrl"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "optionsUrl": {
+                    "type": "string",
+                    "pattern": "^/"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "types"
           ]
         }
       },
@@ -571,6 +794,81 @@
       },
       "additionalProperties": false
     },
+    "Builder": {
+      "title": "Builder",
+      "description": "A list of rows of several kinds (`blocks`): a row's `type` names its block, its other keys are that block's `fields`. Its value is `Rows`; errors are keyed as a Repeater's (`content.0.text`).",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "Builder"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FormProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "required": [
+            "blocks"
+          ],
+          "properties": {
+            "blocks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/BuilderBlock"
+              }
+            },
+            "minItems": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BuilderBlock": {
+      "title": "BuilderBlock",
+      "description": "One kind of a Builder's rows: `name` is the row's `type`.",
+      "type": "object",
+      "required": [
+        "name",
+        "label",
+        "fields"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/RowField"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "RowField": {
       "title": "RowField",
       "description": "A field of a Repeater's row: a plain value, without options from the server, files, rows of its own, or form rules (`visible_when`, `depends_on`, `sync_on`).",
@@ -589,6 +887,12 @@
             },
             {
               "$ref": "#/$defs/NumberInput"
+            },
+            {
+              "$ref": "#/$defs/DatePicker"
+            },
+            {
+              "$ref": "#/$defs/DateTimePicker"
             },
             {
               "$ref": "#/$defs/Select"
@@ -706,6 +1010,9 @@
           "$ref": "#/$defs/NumberColumn"
         },
         {
+          "$ref": "#/$defs/DateColumn"
+        },
+        {
           "$ref": "#/$defs/BadgeColumn"
         },
         {
@@ -777,6 +1084,42 @@
                   "avg"
                 ]
               }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DateColumn": {
+      "title": "DateColumn",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "DateColumn"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ColumnProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "time": {
+              "const": true,
+              "description": "The value is a moment (`Moment`), shown in the user's time zone; without it, a day (`Day`)."
+            },
+            "timezone": {
+              "$ref": "common.schema.json#/$defs/TimeZone"
             }
           }
         }
@@ -908,6 +1251,9 @@
         },
         {
           "$ref": "#/$defs/RangeFilter"
+        },
+        {
+          "$ref": "#/$defs/DateRangeFilter"
         }
       ]
     },
@@ -1005,7 +1351,7 @@
     },
     "RangeFilter": {
       "title": "RangeFilter",
-      "description": "`filter[key][min]` / `filter[key][max]`.",
+      "description": "`filter[key][min]` / `filter[key][max]`: whole numbers, or with `decimal` numbers such as `9.99` too.",
       "type": "object",
       "required": [
         "key",
@@ -1026,7 +1372,49 @@
               "$ref": "#/$defs/FilterProps"
             }
           ],
-          "unevaluatedProperties": false
+          "unevaluatedProperties": false,
+          "properties": {
+            "decimal": {
+              "const": true
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DateRangeFilter": {
+      "title": "DateRangeFilter",
+      "description": "`filter[key][from]` (inclusive) / `filter[key][before]` (exclusive), either may be left out: days (`Day`), or with `time` moments (`Moment`). The client turns the days a user picks into the moments they begin in the user's time zone, so `from=2026-12-01&before=2026-12-08` is the first week of December.",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "DateRangeFilter"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/FilterProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "time": {
+              "const": true,
+              "description": "The value is a moment (`Moment`), shown in the user's time zone; without it, a day (`Day`)."
+            },
+            "timezone": {
+              "$ref": "common.schema.json#/$defs/TimeZone"
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -1043,7 +1431,13 @@
           "$ref": "#/$defs/TextEntry"
         },
         {
+          "$ref": "#/$defs/HtmlEntry"
+        },
+        {
           "$ref": "#/$defs/NumberEntry"
+        },
+        {
+          "$ref": "#/$defs/DateEntry"
         },
         {
           "$ref": "#/$defs/BadgeEntry"
@@ -1092,6 +1486,34 @@
       },
       "additionalProperties": false
     },
+    "HtmlEntry": {
+      "title": "HtmlEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "HtmlEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "Formatted text from HTML, such as a RichEditor's. The server sends only the RichEditor's markup; the client renders it apart from the page's styles."
+    },
     "NumberEntry": {
       "title": "NumberEntry",
       "type": "object",
@@ -1115,6 +1537,42 @@
             }
           ],
           "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "DateEntry": {
+      "title": "DateEntry",
+      "type": "object",
+      "required": [
+        "key",
+        "component",
+        "props"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/FieldKey"
+        },
+        "component": {
+          "const": "DateEntry"
+        },
+        "props": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/$defs/EntryProps"
+            }
+          ],
+          "unevaluatedProperties": false,
+          "properties": {
+            "time": {
+              "const": true,
+              "description": "The value is a moment (`Moment`), shown in the user's time zone; without it, a day (`Day`)."
+            },
+            "timezone": {
+              "$ref": "common.schema.json#/$defs/TimeZone"
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -1394,6 +1852,9 @@
         },
         {
           "$ref": "#/$defs/NumberEntry"
+        },
+        {
+          "$ref": "#/$defs/DateEntry"
         },
         {
           "$ref": "#/$defs/BadgeEntry"
