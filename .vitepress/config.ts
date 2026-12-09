@@ -23,12 +23,22 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/' },
       { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
       { text: 'Frontend', link: '/guide/frontend' },
+      { text: 'Plugins', link: '/plugins/' },
       { text: 'Protocol', link: '/guide/protocol' },
       { text: 'Roadmap', link: '/guide/roadmap' },
       { text: 'Demo', link: 'https://demo.kabinethq.com' },
     ],
     sidebar: {
       ...backendSidebars,
+      '/plugins/': [
+        {
+          text: 'Plugins',
+          items: [
+            { text: 'Overview', link: '/plugins/' },
+            { text: 'TinyMCE', link: '/plugins/tinymce' },
+          ],
+        },
+      ],
       '/guide/': [
         {
           text: 'Guide',
@@ -37,6 +47,7 @@ export default defineConfig({
             { text: 'Concepts', link: '/guide/concepts' },
             { text: 'Backends', link: '/backends/', activeMatch: '^/backends/' },
             { text: 'Frontend', link: '/guide/frontend' },
+            { text: 'Plugins', link: '/plugins/' },
             { text: 'Protocol', link: '/guide/protocol' },
             { text: 'Roadmap', link: '/guide/roadmap' },
           ],

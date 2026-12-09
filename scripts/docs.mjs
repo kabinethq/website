@@ -16,6 +16,7 @@ if (!process.env.KABINET_DIR && !existsSync(join(repo, 'protocol'))) {
 const sources = [
   ['protocol/docs/index.md', 'guide/protocol.md'],
   ['js/vue/docs/index.md', 'guide/frontend.md'],
+  ['js/tinymce/README.md', 'plugins/tinymce.md'],
   ['rust/kabinet/docs', 'backends/laravel-rust'],
   ['php/laravel/docs', 'backends/laravel-php'],
   // RBAC is its own package (Pro); its page sits with the Laravel PHP ones.
