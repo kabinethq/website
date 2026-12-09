@@ -43,6 +43,9 @@ Then pass it to `kabinet.New`. Other options of `Resource`:
 | `Group` | the menu groups it sits in, outermost first: `[]string{"Inventory", "Partners"}` |
 | `Icon` | an icon's name in the frontend's registry (Lucide names), such as `"truck"` |
 | `Sort` | its place in the menu among its siblings: lower first, 0 by default (see [Menu](./menu)) |
+| `HideFromMenu` | leaves it out of the menu made from the resources; its pages, relation managers and endpoints stay |
+| `ReadOnly` | nobody creates or edits its records, whatever `CanCreate` and `CanUpdate` say; view, delete and actions work as before |
+| `Rules` | checks over several form fields (see [Checks over several fields](#checks-over-several-fields)) |
 | `FormMode` | `kabinet.FormPage` (default), `kabinet.FormModal` or `kabinet.FormDrawer` |
 | `SoftDeletes` | deleted records go to the trash; with `CanRestore` and `CanForceDelete` |
 | `BulkDelete` | an ability that offers bulk delete (and restore, force delete) |
@@ -77,13 +80,60 @@ Form: kabinet.Form{
 
 Without `Label` a field is labelled from its key: `unit_price` is "Unit price", `category.name` "Category name".
 Columns, filters and infolist entries are labelled the same way. A `RichEditor`'s value is HTML: the server keeps
-only the editor's markup (paragraphs, `br`, bold, italic, underline, strike, code, `pre`, quotes, `h2`, `h3`, lists,
-`hr` and links to `http`, `https` or `mailto`, with `href` only), both on save and when it sends the value, so HTML
-that reached the column another way is never sent as it is. On the view page, `HtmlEntry` shows such HTML
-formatted, cleaned the same way whatever the column or computed value holds. A `CodeEditor` keeps its text exactly as typed;
+only its markup (below), both on save and when it sends the value, so HTML that reached the column another way
+is never sent as it is. On the view page, `HtmlEntry` shows such HTML formatted, cleaned to the markup of its
+column's `RichEditor` (the panel's default for a computed value or a column without one). A `CodeEditor` keeps its text exactly as typed;
 `Language` is only a hint for highlighting. `JSON()` makes it edit a whole JSON column (a `db.JSON[T]`) as JSON
 text: the editor shows the value formatted, what is typed must be valid JSON that fits `T`, and it is stored
 decoded; an empty editor stores null. A `db.JSON[jsontext.Value]` keeps its keys' order; a map's come sorted.
+`HelperText("…")` shows a hint under a field, in resource and action forms alike.
+
+### Rich text markup
+
+By default a `RichEditor` keeps the built-in editor's markup: `p`, `br`, `strong`, `em`, `u`, `s`, `code`, `pre`,
+`blockquote`, `h2`, `h3`, `ul`, `ol`, `li`, `hr`, `a` with `href`, and tables (`table`, `caption`, `colgroup`,
+`col`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, with `colspan` and `rowspan` on `th`/`td` and `span` on
+`col`/`colgroup`). A field changes that with one of three:
+
+```go
+// The built-in markup and these: the attributes on every element kept.
+kabinet.RichEditor("text").Allow([]string{"div", "span"}, []string{"class", "style"}),
+// Safe HTML at large without these.
+kabinet.RichEditor("text").Disallow([]string{"img"}, []string{"style"}),
+// Nothing cleaned.
+kabinet.RichEditor("text").Raw(),
+```
+
+Safe HTML at large, what `Disallow` takes from, is the elements `a abbr address article aside b bdi bdo blockquote
+br caption center cite code col colgroup dd del details dfn div dl dt em figcaption figure font footer h1–h6
+header hr i img ins kbd li mark ol p pre q rp rt ruby s samp section small span strong sub summary sup table
+tbody td tfoot th thead time tr u ul var wbr` with the attributes `class style id title lang dir align valign
+width height colspan rowspan span href target rel src alt cite datetime start reversed type color face size
+border cellpadding cellspacing scope headers abbr open` on any of them.
+
+An element that isn't kept loses only its tag, its content stays (`<div><p>x</p></div>` without `div` is
+`<p>x</p>`); the unsafe elements below go with their content. Whatever is kept, `href`, `src` and `cite` keep only `http`, `https`, `mailto` and relative URLs. Elements and
+attributes that run code or load other documents (`script`, `style`, `iframe`, `object`, `embed`, `form`,
+`input`, `textarea`, `button`, `link`, `meta`, `base`, any `on…` attribute, `srcdoc`, `formaction`,
+`xlink:href`) can't be allowed: naming one stops the app at startup, as does a field with two of `Allow`,
+`Disallow` and `Raw`. Use `Raw()` only for content trusted users write: the panel's own display still drops what
+can run, but anything else that reads the column gets the HTML as stored.
+
+A `RichEditor` with none of the three keeps the panel's default, the built-in markup unless `kabinet.New` is
+given a `kabinet.RichText` part (once):
+
+```go
+panel := kabinet.New(
+	kabinet.RichText(kabinet.Markup{Disallow: &kabinet.Tags{Elements: []string{"img"}}}),
+	productResource, orderResource,
+)
+```
+
+`kabinet.Markup` sets one of `Allow` (`*kabinet.Tags`), `Disallow` (`*kabinet.Tags`) and `Raw`; its zero value is
+the built-in markup. The schema tells the client what the server keeps, so its editor keeps the same: a field
+(and an `HtmlEntry` over its column) sends `props.markup` (`{"elements": […], "attributes": […]}`, the whole set,
+sorted) when it isn't the built-in markup, or `props.raw: true`; never both.
+
 A file or image field takes files up to 10 MB
 (`kabinet.MaxFileSize`) unless it sets `MaxSize`; a `FileUpload` without `Accept` stops the app at startup.
 
@@ -141,6 +191,39 @@ many-to-many field its links instead, and what was sent for either is ignored. W
 the fields that read it are checked again with their stored values: only whether they're required and still an
 option, not their own rules, so a value saved before a rule doesn't block an unrelated edit. `Default` takes a
 single value (text, a number, a boolean), and `DependsOn()` with no keys is none.
+
+### Checks over several fields
+
+`Unique()` is checked against every other record; `UniqueWhere` only against those that share the values of
+other fields, such as a code unique within its type:
+
+```go
+kabinet.TextInput("code").Label("Code").Required().UniqueWhere("type_id"),
+```
+
+The values are the ones the record will hold after the save: what was sent, else what is stored. The keys
+must be fields of the same form; another key stops the app at startup.
+
+A check that reads several fields goes into the resource's `Rules`. It gets the values the record will hold
+after the save (the stored ones with the sent ones over them; on a create what was sent, with the defaults of
+the fields the user can't write), as JSON has them (a key as text), and the record before the save, nil on a
+create. It returns the problems by field key:
+
+```go
+Rules: []kabinet.FormRule[models.Item]{checkParent},
+
+func checkParent(ctx context.Context, values map[string]any, item *models.Item) (validation.Errors, error) {
+	var invalid validation.Errors
+	if values["kind"] == "new_code" && values["right"] != nil {
+		invalid.Add("right", "A new code has no right side.")
+	}
+	return invalid, nil
+}
+```
+
+Rules run in order, and only once every field passed its own checks, so a user fixes one set of messages at a
+time. Their problems are a `422` like any field's. An action takes the same check with `Rule(fn)`: the values are
+its form's, the record the one a record action runs on (nil for bulk and standalone actions).
 
 When a field's state depends on data only the server has, ask the server. Here `active` turns read-only
 and off when the chosen supplier is inactive:
@@ -518,13 +601,29 @@ kabinet.TextEntry("category.name").Label("Category"),
 ```
 
 Options and the saved value both go through the related scope, so a user can't pick a record they don't
-see. To narrow options by another field, add `Narrow` and `DependsOn`:
+see. A related model with no resource of its own, such as a client's contact, has no scope to give: pass
+`nil` (and name the related model and the user, which `nil` doesn't tell Go), and each related record is seen
+through the record that names it. Every relationship takes its own
+scope, so a scope can also narrow the related records further than their resource does.
+
+To narrow options by another field, add `Narrow` and `DependsOn`:
 
 ```go
 supplier := kabinet.BelongsTo[models.Product]("supplier", "name", models.SuppliersOf).Narrow(models.SuppliersFor)
 
 kabinet.RelationshipSelect(supplier).Label("Supplier").DependsOn("category_id"),
 ```
+
+When the narrowing is "this column holds the other field's value", `NarrowBy` says so, from each key the field
+depends on to the column of the related model, which may have another name:
+
+```go
+toItem := kabinet.BelongsTo[models.Mapping, models.Item, models.User]("to_item", "code", nil).NarrowBy(map[string]string{"to_type_id": "type_id"})
+
+kabinet.RelationshipSelect(toItem).Label("To").DependsOn("to_type_id"),
+```
+
+A key without a value narrows nothing. A filter over the same relationship narrows the same way.
 
 The options endpoint checks each `depends[...]` value against the parent's own options (a related record the
 user may see, or one of a select's options): for one the parent doesn't offer it answers no options.
@@ -541,6 +640,10 @@ kabinet.RelationshipColumn(products).Label("Products").Searchable(),
 
 The form shows, and a save unlinks, only records the related scope lets the user see: a link to a record they
 can't see stays. A save without the field leaves the links as they are.
+
+A belongs-to column sorts by the related title with `Sortable()` (and `DefaultSort: "category.name"`): a
+subquery per row, through the related scope, so a title the user can't see sorts as none. A many-to-many column
+has no one title to sort by: `Sortable()` on it stops the app at startup.
 
 Its column, `products.name`, is a list of the linked records' titles the user may see, ordered by title (`[]`
 for none), loaded for the whole page in one query. Searchable, it matches a row when any of those titles does.

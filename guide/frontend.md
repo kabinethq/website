@@ -146,18 +146,23 @@ createKabinet({
 ```
 
 A form field is a regular Vue component. It gets its value through `v-model` and the field's props from the schema
-(`label`, `required`, `readonly`, `error`, and its own props such as `options`):
+(`label`, `required`, `readonly`, `error`, `helper_text`, and its own props such as `options`):
 
 ```vue
 <script setup vapor lang="ts">
+import { useId } from 'vue'
+
 const model = defineModel<string | null>()
-defineProps<{ label?: string; required?: boolean; readonly?: boolean; error?: string }>()
+defineProps<{ label?: string; required?: boolean; readonly?: boolean; error?: string; helper_text?: string }>()
+const helper = useId()
 </script>
 
 <template>
   <div class="panel-field" :data-state="error ? 'invalid' : undefined">
     <label data-part="label">{{ label }}</label>
-    <input data-part="control" type="color" v-model="model" :disabled="readonly" />
+    <input data-part="control" type="color" v-model="model" :disabled="readonly"
+      :aria-describedby="helper_text ? helper : undefined" />
+    <small v-if="helper_text" :id="helper" data-part="helper">{{ helper_text }}</small>
     <small v-if="error" data-part="error">{{ error }}</small>
   </div>
 </template>
@@ -173,6 +178,13 @@ defineProps<{ label?: string; required?: boolean; readonly?: boolean; error?: st
   `record` (its other values under `record.values`, the server's text under `record.display`) and the schema's
   props, and only shows the value: `<span v-text="format(value)" />`.
 - A component the bundle does not have shows its value read-only; in development the console names it.
+- The built-in `RichEditor` (Tiptap) holds the server's basic markup, tables included (one toolbar button inserts
+  one; a caption, `thead` or `tfoot` is not kept). Of a field's wider `markup` it keeps what Tiptap can: `div` (a
+  block of blocks: text right inside a `div` gets a paragraph), `span`, and the listed attributes (`class`,
+  `style`…) on any element; a `raw` field gets the same as `div`, `span`, `class` and `style`. Other elements (`sup`,
+  `figure`…) it drops, and a save then loses them: give such a field another editor, such as `@kabinet/tinymce`'s
+  `kabinet/TinyMce`, which keeps any `markup`, or everything when `raw`. The view page shows the HTML as the server
+  sends it, tables and attributes included, dropping only what can run.
 
 ### Building blocks
 
@@ -322,7 +334,7 @@ meaning; a theme may rely on them. Anything else in the markup may change in a m
 - `data-part`: `account`, `add`, `avatar`, `badge`, `bar`, `bell`, `bulk`, `buttons`, `cell-edit`, `change`, `changes`,
   `check`, `chip`, `control`, `count`, `days`, `description`, `dismiss`, `divider`, `dropzone`, `empty`, `entry`,
   `error`, `file`, `filter-trigger`, `filters`, `filters-toggle`, `form`, `from`, `grid`, `group`, `group-label`,
-  `header`, `hint`, `history`, `icon`, `item`, `label`, `lines`, `link`, `list`, `loading`, `menu-label`, `name`,
+  `header`, `helper`, `hint`, `history`, `icon`, `item`, `label`, `lines`, `link`, `list`, `loading`, `menu-label`, `name`,
   `nav-toggle`, `note`, `option`, `options`, `progress`, `remove`, `results`, `row`, `row-actions`, `rows`, `scroll`,
   `search-trigger`, `section`, `slices`, `sort`, `sort-icon`, `summary`, `tab`, `table`, `theme`, `themes`, `thumb`,
   `track`, `trashed-mark`, `trend`, `user`, `value`, `zone`.
@@ -376,6 +388,8 @@ A plugin adds to the panel itself, not to a schema: `createKabinet({ plugins: [t
 
 - `install(app)`: runs once on the Vue app, as a Vue plugin's would;
 - `layout.main`: a component for the main area instead of its one screen (page tabs show a screen per tab);
+- `components`: components a schema may name, as `createKabinet({ components })` takes them (a field editor such as
+  `@kabinet/tinymce`'s `kabinet/TinyMce`); the app's own `components` and `overrides` win over them;
 - `icons`: icons it adds to the registry, as `createKabinet({ icons })` takes them;
 - `themes`: [themes](#themes) it offers, as `createKabinet({ themes })` takes them;
 - `zones`: components for named places of the shell. `header.start`: right after the name, taking the free width

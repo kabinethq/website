@@ -116,7 +116,9 @@ async fn restock(_: User, mut product: Product, values: Restock) -> laravel::Res
 ```
 
 An action without a form takes `NoValues`. Invalid input is a `422` that names the field, before the
-handler runs. Field rules work here too: a read-only field's value is dropped, so `price` arrives as `None`
+handler runs. `.rule(rule)` adds a check over several fields, a form rule as in [Form](./resources#form): it
+runs once every field passes, with the values as the handler gets them and the record of a record action
+(`None` for a bulk or standalone one). Field rules work here too: a read-only field's value is dropped, so `price` arrives as `None`
 for a user who may not change prices.
 
 ## Queued actions

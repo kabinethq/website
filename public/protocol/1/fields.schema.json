@@ -21,6 +21,11 @@
         "label": {
           "type": "string"
         },
+        "helper_text": {
+          "description": "A hint shown under the field. Since 1.4.",
+          "type": "string",
+          "minLength": 1
+        },
         "required": {
           "const": true
         },
@@ -223,12 +228,66 @@
             "maxLength": {
               "type": "integer",
               "minimum": 1
+            },
+            "markup": {
+              "$ref": "#/$defs/Markup"
+            },
+            "raw": {
+              "description": "The server keeps the HTML as given, unsanitized: the app's choice, for trusted authors. Never with `markup`. Since 1.4.",
+              "const": true
             }
+          },
+          "not": {
+            "required": [
+              "raw",
+              "markup"
+            ]
           }
         }
       },
       "additionalProperties": false,
-      "description": "Formatted text; the value is HTML. The server keeps only the editor's markup: p, br, strong, em, u, s, code, pre, blockquote, h2, h3, ul, ol, li, hr, and a with an http, https or mailto href. Anything else is removed on save and when sent."
+      "description": "Formatted text; the value is HTML. The server keeps only the basic markup (protocol docs: BASIC): p, br, strong, em, u, s, code, pre, blockquote, h2, h3, ul, ol, li, hr, a with an http, https, mailto or relative href, and tables (table, caption, colgroup, col, thead, tbody, tfoot, tr, th, td, with colspan and rowspan on cells and span on columns); or the `markup` it names instead. Anything else is removed on save and when sent, unless `raw`."
+    },
+    "Markup": {
+      "title": "Markup",
+      "description": "The HTML the server keeps for a rich text field when it differs from the basic set: all of it, lowercase and sorted, as `elements` and the `attributes` kept on them. Never an element that runs, embeds or takes input (`script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `textarea`, `button`, `link`, `meta`, `base`), an event handler (`on…`), `srcdoc`, `formaction` or `xlink:href`; URL attributes (`href`, `src`, `cite`) keep only http, https, mailto and relative URLs. Since 1.4.",
+      "type": "object",
+      "required": [
+        "elements",
+        "attributes"
+      ],
+      "properties": {
+        "elements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "not": {
+              "enum": ["script", "style", "iframe", "object", "embed", "form", "input", "textarea", "button", "link", "meta", "base"]
+            }
+          }
+        },
+        "attributes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "^on"
+                },
+                {
+                  "enum": ["srcdoc", "formaction"]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "CodeEditor": {
       "title": "CodeEditor",
@@ -1508,11 +1567,26 @@
               "$ref": "#/$defs/EntryProps"
             }
           ],
-          "unevaluatedProperties": false
+          "unevaluatedProperties": false,
+          "properties": {
+            "markup": {
+              "$ref": "#/$defs/Markup"
+            },
+            "raw": {
+              "description": "The HTML is sent as stored, unsanitized. Never with `markup`. Since 1.4.",
+              "const": true
+            }
+          },
+          "not": {
+            "required": [
+              "raw",
+              "markup"
+            ]
+          }
         }
       },
       "additionalProperties": false,
-      "description": "Formatted text from HTML, such as a RichEditor's. The server sends only the RichEditor's markup; the client renders it apart from the page's styles."
+      "description": "Formatted text from HTML, such as a RichEditor's. The server sends only the markup its RichEditor keeps (`markup`, else the basic set; as stored when `raw`); the client renders it apart from the page's styles."
     },
     "NumberEntry": {
       "title": "NumberEntry",

@@ -71,9 +71,39 @@ resources and pages never touch the protocol directly.
   `has_many` sets the foreign key (a morph's type and key too), `many_to_many` attaches the new record. A
   `many_to_many` relation is linked and unlinked at `…/records/{id}/relations/{relation}/attach` and `/detach`
   (`{ ids }`), with candidates at `/options`; both need `update` on the record.
+- **A form field may carry a hint.** `props.helper_text` (since 1.4), shown under the field.
+- **Rich text is cleaned by the server.** A RichEditor's HTML keeps only its markup, on save and when sent; see
+  [Rich text](#rich-text).
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.
 - **Sessions, not tokens.** The panel is a same-site SPA: framework session plus CSRF
   (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header).
+
+## Rich text
+
+A RichEditor's value is HTML, and the server keeps only some of it, on save and when sent (an HtmlEntry over the
+same column too). What it keeps is one of:
+
+- **BASIC**, the default: `p br strong em u s code pre blockquote h2 h3 ul ol li hr`, `a` with `href`, and tables:
+  `table caption colgroup col thead tbody tfoot tr th td`, with `colspan rowspan` on `th td` and `span` on
+  `col colgroup`.
+- **BASIC plus** the elements and attributes a field allows (the attributes on every kept element).
+- **WIDE minus** the elements and attributes a field disallows. WIDE, the "safe HTML" base: elements `a abbr address
+  article aside b bdi bdo blockquote br caption center cite code col colgroup dd del details dfn div dl dt em
+  figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd li mark ol p pre q rp rt ruby s samp section
+  small span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr`; attributes on any element
+  `class style id title lang dir align valign width height colspan rowspan span href target rel src alt cite datetime
+  start reversed type color face size border cellpadding cellspacing scope headers abbr open`.
+- **Raw:** no cleaning, the HTML as given. Only for trusted authors: the panel still drops what can run when it shows
+  the HTML, but anything else reading the column gets it as stored.
+
+Whatever the set, these are always refused: the elements `script style iframe object embed form input textarea button
+link meta base`, any `on…` attribute, `srcdoc`, `formaction` and `xlink:href`. URL attributes (`href`, `src`,
+`cite`) keep only `http`, `https`, `mailto` and relative URLs; anything else (`javascript:`, `data:`…) is dropped.
+
+On the wire (since 1.4) a RichEditor and an HtmlEntry carry `props.markup = { elements, attributes }`, the whole set
+the server keeps, sorted and lowercase, only when it differs from BASIC; or `props.raw: true`. Never both. The
+built-in editor holds BASIC, and of a wider `markup` what it can (`div`, `span`, the listed attributes); an editor
+plugin (`@kabinet/tinymce`) holds any.
 
 ## JSON Schema
 

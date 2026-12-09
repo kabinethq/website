@@ -27,7 +27,21 @@ impl Resource for OrderResource {
 ```
 
 A page has the same `GROUP`, `ICON` and `SORT`. A group has no sort of its own here: it takes the lowest sort
-among its entries.
+among its entries, unless the panel gives it one with `group`, by its label:
+
+```rust
+Panel::new()
+    .resource::<ProductResource>()
+    .group("Inventory", Some("warehouse"), -10)  // icon (or `None`) and sort of the group labelled "Inventory"
+```
+
+`group` styles every group with that key, at any depth, in the menu the panel makes or the one `menu()`
+builds, before modules extend it. A label no group has is ignored rather than an error: which groups exist
+depends on what is registered and on what the user may see.
+
+A resource with `const MENU: bool = false;` stays out of the menu the panel makes. It is still registered: its
+list, records and relation managers work, and `Menu::resource` can still link to it by hand. A custom resource
+takes the same `MENU`.
 
 ## By hand
 

@@ -53,6 +53,8 @@ The other items of `Resource` are optional:
 | `GROUP` | `&[]` | the menu groups it sits in, outermost first: `&["Inventory", "Partners"]` |
 | `ICON` | `None` | an icon's name in the frontend's registry (Lucide names), such as `Some("truck")` |
 | `SORT` | `0` | its place among its siblings in the menu, lower first; see [Menu](./menu) |
+| `MENU` | `true` | `false` keeps it out of the menu; it stays registered and reachable |
+| `READONLY` | `false` | `true`: nobody creates or edits its records, whatever the policy says (see below) |
 | `FORM_MODE` | `FormMode::Page` | open create and edit on a page, in a `Modal` or in a `Drawer` |
 | `presets()` | none | columns the server fills on create, such as the user's team |
 | `infolist()` | `None` | a read-only view page |
@@ -69,6 +71,10 @@ fn presets() -> Vec<Preset<Category, User>> {
     vec![Preset::new(Category::team_id, |user: &User| user.team_id)]
 }
 ```
+
+A read-only resource (`const READONLY: bool = true;`) lists, shows and deletes its records by its policy, and
+its actions run as usual, but `can.create` and every record's `can.update` are false, and creating, editing,
+uploading to and syncing its form answer `403`, as do import and linking records to one of its records.
 
 To keep deleted records in a trash, return the soft-delete column from `Scoped`. The panel then adds
 restore and force delete:
@@ -119,12 +125,35 @@ fn form() -> Form<Product, User> {
 | `FileUpload`, `ImageUpload` | `Option<String>`: the column keeps the stored file |
 
 A `RichEditor`'s value is HTML, and only the editor's markup is kept: `p`, `br`, `strong`, `em`, `u`, `s`, `code`,
-`pre`, `blockquote`, `h2`, `h3`, `ul`, `ol`, `li`, `hr`, and `a` with an `http`, `https` or `mailto` `href`.
-Anything else is removed when it is saved and when it is sent, so HTML that reached the column another way never
-reaches the browser. A `CodeEditor` keeps its text exactly as typed; `.language("json")` is a hint for
+`pre`, `blockquote`, `h2`, `h3`, `ul`, `ol`, `li`, `hr`, `a` with its `href`, and tables (`table`, `caption`,
+`colgroup`, `col`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, with `colspan`, `rowspan` and `span`). Anything else
+is removed when it is saved and when it is sent, so HTML that reached the column another way never reaches the
+browser. An element that isn't kept loses its tag and keeps its content (`<div><p>x</p></div>` becomes `<p>x</p>`);
+`script`, `style` and the other elements below go with their content. A URL keeps only `http`, `https`, `mailto`
+or a relative address.
+
+For HTML another editor writes, a field takes one of:
+
+- `.allow(&["div", "span"], &["class"])`: the editor's markup plus these elements, and these attributes on every
+  element it keeps.
+- `.disallow(&["img"], &["style"])`: a wide set of safe HTML (`kabinet::markup::WIDE_ELEMENTS` and
+  `WIDE_ATTRIBUTES`: layout, text, tables, images, `class`, `style`, `id`…) minus these.
+- `.raw()`: the HTML exactly as given, never cleaned. Use it only for text trusted users write: the panel's own
+  display still drops what can run, but anything else that reads the column gets the HTML as stored.
+
+Taking two of them stops the app at startup, naming the field. So does allowing markup that runs or loads
+something: `script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `textarea`, `button`, `link`, `meta`,
+`base`, any `on…` attribute, `srcdoc`, `formaction` and `xlink:href`. A field with none of them takes the panel's
+default, `Panel::new().rich_text(Markup::disallow(&["img"], &[]))` (also `Markup::allow` or `Markup::raw()`); with
+none set there either, the editor's markup. The client learns what a field keeps from `props.markup`
+(`{"elements": [...], "attributes": [...]}`, sorted, lowercase), sent only when it differs from the editor's
+markup, or `props.raw`.
+
+A `CodeEditor` keeps its text exactly as typed; `.language("json")` is a hint for
 highlighting, not checked.
 
 A field, column, filter or entry without `label()` is labelled from its key: `unit_price` is "Unit price".
+Any field takes `.helper_text("As printed on the box.")`, a hint shown under it.
 A file field takes 10 MB unless it sets `max_size()`, and a `FileUpload` needs `accept()`: without it the
 app stops at startup, since the field would refuse every file. Uploads no save took are deleted after a
 day (`kabinet:prune-uploads`).
@@ -165,6 +194,35 @@ Select::optional(Product::status_reason)
 A field `visible_when` hides isn't checked and saves null, so a hidden `required` never blocks a save. A file
 field (`FileUpload`, `ImageUpload`) keeps its file and a many-to-many field (`RelationshipSelect::multiple`) its
 links instead; either way, input sent for a hidden field is ignored.
+
+A field is unique within a group of rows with `unique_where`: a code once per classifier, the classifier being
+another field of the form. Call it once per column. It reads the form's values as the record will hold them,
+so an update that sends only the code checks it in the record's classifier, and one that sends only the
+classifier re-checks the stored code there. A column that is no field of the form counts as null.
+
+```rust
+.field(TextInput::new(Item::code).required().unique_where(Item::type_id))
+```
+
+A check over several fields is a form rule. It runs after every field's own rules pass, with the form's values
+as the record will hold them (the record's, under what was sent) and the record (`None` on create), and
+answers the problems by field key. Several rules all run, and their problems come back as one `422`:
+
+```rust
+fn no_cycle<'a>(values: &'a Map<String, Value>, item: Option<&'a Item>) -> BoxFuture<'a, InvalidInput> {
+    Box::pin(async move {
+        let mut invalid = InvalidInput::new();
+        if item.is_some_and(|item| values.get("parent_id") == Some(&json!(item.id.to_string()))) {
+            invalid = invalid.with("parent_id", "An item can't be its own parent.");
+        }
+        Ok(invalid)
+    })
+}
+
+Form::new().field(/* … */).rule(no_cycle)
+```
+
+A form rule doesn't run for live validation of single fields, only when the form is saved.
 
 ::: tip
 When a field's state needs the database, use `Form::synced(field, &["supplier_id"], rule)` instead. The
@@ -316,7 +374,8 @@ fn table() -> Table<Product, User> {
 | `DateColumn` | a day (`civil::Date`), or a moment (`Timestamp`) in the user's time zone: the column's type decides |
 
 The view page's `DateEntry::new(Order::shipped_at)` shows a day or a moment the same way.
-`HtmlEntry::new(Supplier::about)` shows a `RichEditor`'s HTML formatted, cleaned as the editor's value is when sent.
+`HtmlEntry::new(Supplier::about)` shows a `RichEditor`'s HTML formatted, cleaned as the editor's value is when sent:
+an entry over the field's column keeps what the field keeps, unless it takes its own `allow`, `disallow` or `raw`.
 
 Any column takes `.width("8rem")`. `.refresh(60)` reloads the rows every 60 seconds.
 
@@ -396,7 +455,13 @@ Table::new()
 the filter checks the value as its kind does and only then calls your closure, whose condition joins the
 query as one group, inside the user's scope. A plain `sortable()` on a computed column doesn't compile,
 nor does a filter on a column it doesn't have; without `sortable_by`, `?sort=on_sale` is a `422` like any
-unknown sort. Any column takes `sortable_by` for an order of your own, such as a related title by a subquery.
+unknown sort. Any column takes `sortable_by` for an order of your own.
+
+A related title sorts too: `TextColumn::relationship(Self::category()).sortable()` orders by
+`(select name from categories where categories.id = products.category_id)`, a record without one where the
+database puts nulls, and `default_sort("category.name", Direction::Asc)` names it. The subquery goes through
+the related scope, so a related record the user can't see sorts as null, as its cell shows no title. A to-many column
+(`TextColumn::to_many`) has no `sortable`: a row has many titles.
 
 A value that needs the database, such as a customer's number of orders, comes from `computed_page`: its
 closure gets the whole page of records at once, so one query serves every row. It returns one value per
@@ -562,6 +627,32 @@ fn supplier() -> Relationship<Product, SupplierResource, Option<Uuid>> {
 }
 ```
 
+The form's field and the related column needn't share a name: `.depends_on(Transfer::to_type_id, Item::type_id)`
+narrows the items by `items.type_id` to the value of `to_type_id`, which is what the schema's `depends_on` names.
+
+`scope` narrows what may be picked further, past the related scope: the options, and the check on save. A record
+that already points outside it keeps showing its title, and must be repointed when the field is saved:
+
+```rust
+Relationship::new(Product::category_id, Category::name).scope(|_: &User, query| query.filter(Category::active.eq(true)))
+```
+
+The related side of a relationship is any `Scoped`, not only a registered resource. For a model with no resource,
+seen only through its owner, write a `Scoped` whose `scope` returns the query as it is: the owner's own scope
+already decides who sees the record that points to it.
+
+```rust
+pub struct Units;
+
+impl Scoped for Units {
+    type Model = Unit;
+    type User = User;
+
+    fn query() -> Builder<Unit> { Unit::query() }
+    fn scope(_: &User, query: Builder<Unit>) -> Builder<Unit> { query }
+}
+```
+
 To pick several records of a many-to-many relation, use `RelationshipSelect::multiple` with the scope of the
 related records (`S`), the relation and its title column. The field's value is the linked records' keys; a save
 links the records picked and unlinks the rest, once the record itself is saved.
@@ -571,7 +662,8 @@ links the records picked and unlinks the rest, once the record itself is saved.
 ```
 
 The form shows, and a save unlinks, only records the related scope lets the user see: a link to a record they
-can't see stays. A save without the field leaves the links as they are.
+can't see stays. A save without the field leaves the links as they are. `.scope(|user, query| …)` narrows what
+may be linked, as a `Relationship`'s does.
 
 A morph-to-many relation, a link table that several models share, works the same way with
 `RelationshipSelect::morph_to_many`, named as Laravel names it: `"categorizable"` reads the `categorizables`
@@ -599,6 +691,17 @@ Put it on the parent's edit page, or its view page (below the infolist):
 fn pages() -> ResourcePages {
     let products = Block::table(ProductResource::NAME).record_filter("category_id");
     ResourcePages { edit: vec![Block::form(Self::NAME), Block::tabs([("Products", vec![products])])], ..ResourcePages::new(Self::NAME) }
+}
+```
+
+A relation in `relations` narrows its records past the related resource's scope with `ToMany::scope`, a condition
+on the related model for the user: the relation manager lists only those, and only those may be linked to the
+record. Its user type is the panel's; another one fails every request through the relation, rather than list
+what the scope would hide.
+
+```rust
+fn relations() -> Vec<ToMany<Product>> {
+    vec![ToMany::many_to_many("suppliers", Product::suppliers).scope(|_: &User| Supplier::active.eq(true))]
 }
 ```
 

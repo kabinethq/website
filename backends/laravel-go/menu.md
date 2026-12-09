@@ -29,6 +29,19 @@ numbers come first, and entries with the same number keep their registration ord
 `kabinet.Page` has the same `Group`, `Icon` and `Sort`. A group has no sort of its own here. It takes the lowest
 sort among its entries.
 
+To give a group an icon or a place of its own, name it on the panel once:
+
+```go
+panel.Group("Comments", "message-square", 10)
+```
+
+Every group with that label gets the icon and the sort, wherever it is and however the menu was built, unless it
+has an `Icon` or `Sort` of its own. A label no group has changes nothing: the group may come from a module
+that is off.
+
+`HideFromMenu: true` leaves a resource out of the menu, such as one shown only as a relation manager. It stays
+registered: its pages and endpoints work, and a link you add yourself still shows.
+
 ## By hand
 
 Call `Menu` when the menu shouldn't follow your resources. It runs on every bootstrap request, with the
