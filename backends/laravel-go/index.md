@@ -133,6 +133,7 @@ What the package gives you and what your app provides:
 | resource, page, metric, run, notification and file routes | `Panel.Routes` |
 | sign-in routes | `kabinet.Routes` |
 | the `User` model, the session guard, who may sign in (`Allow`) | your app |
+| the prebuilt panel's pages (`WithFrontend`), `kabinet:install` and `kabinet:plugin` | the panel, as a package |
 | pruning unused uploads and finished runs daily (`kabinet:prune-uploads`) | the panel schedules it; run the framework's scheduler (`schedule:run` from cron) |
 | `kabinet_runs`, `kabinet_run_outcomes`, `kabinet_notifications` and `kabinet_uploads` tables | `kabinet.Create*Table` in your migrations |
 | the jobs table and the worker | the framework: `queue.CreateTables`, `queue:work` |
@@ -151,6 +152,55 @@ Register: func(app *laravel.Registrar) error {
 	return nil
 },
 ```
+
+### Frontend
+
+The package serves a prebuilt panel (`@kabinet/vue`'s `dist`, with the Ukrainian language pack and the Ledger
+theme) on a path or a host of its own:
+
+```go
+var Panel = kabinet.New(…).WithFrontend(kabinet.Frontend{
+	Path: "/admin", // https://example.com/admin
+	// or Domain: "admin.example.com"; both together work too
+})
+```
+
+Every page there is a small HTML page that loads the panel and tells it the API prefix and its own path, so
+changing either needs no rebuild of the frontend. With a `Domain`, the API is served on that host too. Without
+`WithFrontend` nothing is served: your own build ([frontend](/guide/frontend)), with your components and themes.
+With neither `Path` nor `Domain` the panel would take the whole site, so `WithFrontend` panics.
+
+The panel's files come from `public/vendor/kabinet`, which `kabinet:install` downloads; until then, and always
+with `CDN: true`, from cdn.jsdelivr.net. The framework serves the public directory, before the panel's pages.
+`Version` picks the `@kabinet/vue` release: exact (`"0.2.1"`) or a range (`"^0.2.1"`). By default it is the range
+this module speaks with (`kabinet.FrontendVersion`). The CDN serves a range's newest release; `kabinet:install`
+downloads it, and running it again after a new release fetches that one:
+
+```sh
+go run . kabinet:install --frontend
+```
+
+The Go core has no config or provider to write, so `kabinet:install` only downloads; `--frontend` is accepted as
+in the PHP core, for a deploy step that runs either.
+
+`Plugins` adds runtime plugins (`[]string{"/plugins/tabs/"}`: folders with a `plugin.json`); they need no rebuild
+either.
+
+`kabinet:plugin` installs a runtime plugin from npm, no Node needed:
+
+```sh
+go run . kabinet:plugin install @kabinet/tinymce        # the newest release; @kabinet/tinymce@^0.1 for a range
+go run . kabinet:plugin list
+go run . kabinet:plugin remove @kabinet/tinymce
+```
+
+It puts the plugin in `public/vendor/kabinet-plugins`, checked against the registry's hash, and the panel loads it
+without being listed in `Plugins`. A plugin with a backend part names its Go module in its `package.json`
+(`"kabinet": {"go": "example.com/plugin@v0.1.0"}`), and `install` runs `go get` for it unless the app's build has
+that module already, even as a dependency of another one. Import and register it, then rebuild the app: Go code
+takes effect only in a new build. `remove` leaves the backend part to you. `WithRegistry(url, token)` is asked
+first, then npmjs.org: a private registry needs to hold only the packages that are not public, and the token is
+never sent to npmjs.org.
 
 ### Realtime notifications
 

@@ -149,6 +149,10 @@ none set there either, the editor's markup. The client learns what a field keeps
 (`{"elements": [...], "attributes": [...]}`, sorted, lowercase), sent only when it differs from the editor's
 markup, or `props.raw`.
 
+`Panel::new().rich_text_component("kabinet/TinyMce", json!({ "license_key": "gpl" }))` is the editor of every
+`RichEditor` without its own `.component(…)`: it is named and gets its props the same way, and the field's own
+component wins.
+
 A `CodeEditor` keeps its text exactly as typed; `.language("json")` is a hint for
 highlighting, not checked.
 
@@ -187,13 +191,16 @@ Select::optional(Product::status_reason)
     .required()
     .depends_on(&["status"])
     .visible_when(Expr::field("status").is_in(Expr::value([Draft, Archived])))
+    .when_hidden(|_| None)
     .options_when("status", Draft, &[PendingReview, MissingPhotos])
     .options_when("status", Archived, &[Discontinued, Seasonal])
 ```
 
-A field `visible_when` hides isn't checked and saves null, so a hidden `required` never blocks a save. A file
-field (`FileUpload`, `ImageUpload`) keeps its file and a many-to-many field (`RelationshipSelect::multiple`) its
-links instead; either way, input sent for a hidden field is ignored.
+A field `visible_when` hides takes no part in a save: it isn't checked, so a hidden `required` never blocks a
+save, input sent for it is ignored, and what it holds stays. `.when_hidden(|record| …)` says what a save writes
+instead while it is hidden, as the field's value type, for the record saved (`None` on create), written as is,
+unchecked: above, `|_| None` clears the reason once a product is published. `CheckboxList` takes it too; a file
+or many-to-many field always keeps its file or links.
 
 A field is unique within a group of rows with `unique_where`: a code once per classifier, the classifier being
 another field of the form. Call it once per column. It reads the form's values as the record will hold them,
@@ -345,6 +352,9 @@ Password::new(User::password).label("Password")
 A record's value is always `null`. A save takes a string of at least 8 characters (characters, not bytes)
 and stores its hash; `null` or `""` keeps the password there is. Anything else is "The Password field must
 be at least 8 characters." Add `required()` where a blank password must not pass, such as a create.
+
+`.min_length(12)` changes the minimum (`props.minLength`); `0` takes any, such as another service's token.
+`.multiline()` edits it in a textarea that keeps line breaks (`props.multiline`), for a PEM key, say.
 
 ## Table
 

@@ -134,6 +134,13 @@ the built-in markup. The schema tells the client what the server keeps, so its e
 (and an `HtmlEntry` over its column) sends `props.markup` (`{"elements": […], "attributes": […]}`, the whole set,
 sorted) when it isn't the built-in markup, or `props.raw: true`; never both.
 
+A `kabinet.RichTextComponent` part (once) sends every `RichEditor` without a `Component` of its own by the app's
+editor, its props merged as a field's own component's; the name is checked at startup the same way:
+
+```go
+kabinet.New(kabinet.RichTextComponent("kabinet/TinyMce", kabinet.Object{{Key: "license_key", Value: "gpl"}}), …)
+```
+
 A file or image field takes files up to 10 MB
 (`kabinet.MaxFileSize`) unless it sets `MaxSize`; a `FileUpload` without `Accept` stops the app at startup.
 
@@ -181,13 +188,17 @@ not JavaScript:
 
 ```go
 kabinet.Select[models.StatusReason]("status_reason").Label("Reason").Required().DependsOn("status").
-	VisibleWhen(kabinet.In(kabinet.Ref("status"), kabinet.Value([]models.ProductStatus{models.Draft, models.Archived}))),
+	VisibleWhen(kabinet.In(kabinet.Ref("status"), kabinet.Value([]models.ProductStatus{models.Draft, models.Archived}))).
+	WhenHidden(func(any) any { return nil }),
 ```
 
 The server evaluates `VisibleWhen` and `DependsOn` against every field of the record, those the user can't see
 too (on a create, their `Default`), but never returns or writes a hidden field. A field `VisibleWhen` hides
-isn't validated and saves as null, so a hidden `Required()` can't block a save; a file field keeps its file and a
-many-to-many field its links instead, and what was sent for either is ignored. When an update changes a field,
+takes no part in a save: it isn't validated, so a hidden `Required()` can't block one, what was sent for it is
+ignored and nothing is written, so the record keeps what it holds (a file field its file, a many-to-many field
+its links). `WhenHidden(func(record any) any)` says what a save writes instead while the field is hidden, as is,
+unchecked: above, `nil` clears the reason once the product is published. `record` is the `*M` saved, `nil` on a
+create and for a `Source`'s record; the form's `Rules` see that value, or the stored one without `WhenHidden`. When an update changes a field,
 the fields that read it are checked again with their stored values: only whether they're required and still an
 option, not their own rules, so a value saved before a rule doesn't block an unrelated edit. `Default` takes a
 single value (text, a number, a boolean), and `DependsOn()` with no keys is none.
@@ -293,7 +304,7 @@ in the options' order, however the client listed them. A stored `NULL` shows as 
 
 ### Password
 
-A new password. The server never sends the stored one: the field's value is always `null` (in the form, the
+A new password or another secret. The server never sends the stored one: the field's value is always `null` (in the form, the
 change listeners' snapshots and exports alike), and the input starts blank.
 
 ```go
@@ -301,7 +312,9 @@ kabinet.Password("password").Label("Password"),
 ```
 
 A password must be at least 8 characters (characters, not bytes); anything else is "The Password field must be at
-least 8 characters." `null` or a blank one keeps the current password: the panel doesn't write it, on a create
+least 8 characters." `MinLength(n)` sets another shortest, `0` for any (a token of another service), and sends
+`props.minLength` (protocol 1.5). `Multiline()` edits it in a textarea, its line breaks kept, such as a PEM key
+(`props.multiline: true`). `null` or a blank one keeps the current password: the panel doesn't write it, on a create
 or an update, nor one `VisibleWhen` hides. The change it makes has `"********"` (`kabinet.PasswordChanged`) as
 the password in `After`, never the value. What it does write the model hashes, in its hooks:
 

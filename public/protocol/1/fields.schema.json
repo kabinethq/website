@@ -647,7 +647,7 @@
     },
     "Password": {
       "title": "Password",
-      "description": "A new password: the record's value is always null, so the stored one never leaves the server; null or blank keeps it.",
+      "description": "A new password or another secret: the record's value is always null, so the stored one never leaves the server; null or blank keeps it.",
       "type": "object",
       "required": [
         "key",
@@ -668,7 +668,18 @@
               "$ref": "#/$defs/FormProps"
             }
           ],
-          "unevaluatedProperties": false
+          "unevaluatedProperties": false,
+          "properties": {
+            "minLength": {
+              "description": "The shortest it takes, when not 8. Since 1.5.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "multiline": {
+              "description": "Edited in a textarea, its line breaks kept. Since 1.5.",
+              "const": true
+            }
+          }
         }
       },
       "additionalProperties": false

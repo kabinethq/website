@@ -72,6 +72,8 @@ resources and pages never touch the protocol directly.
   `many_to_many` relation is linked and unlinked at `…/records/{id}/relations/{relation}/attach` and `/detach`
   (`{ ids }`), with candidates at `/options`; both need `update` on the record.
 - **A form field may carry a hint.** `props.helper_text` (since 1.4), shown under the field.
+- **A Password holds any secret.** Since 1.5 its `props.minLength` says the shortest it takes when not 8 (0 for
+  any), and `props.multiline` edits it in a textarea, line breaks kept (a PEM key).
 - **Rich text is cleaned by the server.** A RichEditor's HTML keeps only its markup, on save and when sent; see
   [Rich text](#rich-text).
 - **Flags are written only as `true`.** An optional flag that is off is simply absent.

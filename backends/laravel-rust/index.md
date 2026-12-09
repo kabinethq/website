@@ -91,6 +91,7 @@ What `configure` sets up (the app's own `with_config` runs after it, so it can c
 | Routes | every `/kabinet/*` route, including login, `me` and logout, in the `web` group under the app's prefix; `GET /kabinet/csrf-cookie` for the SPA |
 | Sessions | `Driver::Database`, so logout is final: a copied cookie stops working. Locally a fresh app key per process; elsewhere set `APP_KEY` |
 | `kabinet::CheckProtocol` | global: answers `426` to a client of another protocol major (`X-Kabinet-Protocol`), before the session and CSRF check |
+| Prebuilt panel | the pages of the prebuilt panel, on `path` or `domain` (see [Frontend](#frontend)); `kabinet:install` and `kabinet:plugin` |
 | `kabinet:prune-uploads` | a command, scheduled daily: deletes uploads no save took within a day. Run the scheduler (`schedule:work`, or `schedule:run` from cron) |
 | `lease::ShortLease` | the `database` queue driver with a 5-second lease, so a job of a worker that died comes back quickly |
 | Broadcasting | optional: notifications go out through the framework's broadcasting (see [Realtime](#realtime)). Without it, the frontend polls |
@@ -130,6 +131,65 @@ prefix in the app's config; the routes, the protocol check and every URL the pan
 
 Tell the frontend the same: `createKabinet({ base: '/admin' })`. The bootstrap doesn't carry the prefix,
 since the frontend needs it to ask for the bootstrap.
+
+### Frontend
+
+The crate serves a prebuilt panel (`@kabinet/vue`'s `dist`, with the Ukrainian language pack and the Ledger
+theme) on a path or a host of its own:
+
+```rust
+.with_config(|config, _| {
+    config.set(kabinet::Settings {
+        path: Some("/admin".into()),                // https://example.com/admin
+        // or domain: Some("admin.example.com".into()), and both together work too
+        ..Default::default()
+    });
+})
+```
+
+Every page there is a small HTML page that loads the panel and tells it the API prefix and its own path, so
+changing either needs no rebuild. With neither `path` nor `domain` the panel would take the whole site: it is not
+served, and the log says so. `domain` puts the API on that host too.
+
+| `frontend` | The panel's files |
+| --- | --- |
+| `Frontend::Local` (default) | `public/vendor/kabinet`, from `kabinet:install`; until then the CDN's |
+| `Frontend::Cdn` | cdn.jsdelivr.net |
+| `Frontend::Off` | not served: your own build ([frontend](/guide/frontend)), with your components and themes |
+
+`version` picks the `@kabinet/vue` release: exact (`"0.2.1"`) or a range (`"^0.2.1"`). By default it is the range
+this crate speaks with. The CDN serves a range's newest release; `kabinet:install` downloads it, and running it
+again after a new release fetches that one. The crate writes no config, so `kabinet:install` and
+`kabinet:install --frontend` do the same: download the panel, for example in a deploy step.
+
+```sh
+./app kabinet:install
+```
+
+`plugins` adds runtime plugins (`vec!["/plugins/tabs/".into()]`: folders with a `plugin.json`); they need no
+rebuild either.
+
+`kabinet:plugin` installs a runtime plugin from npm, no Node needed:
+
+```sh
+./app kabinet:plugin install @kabinet/tinymce        # the newest release; @kabinet/tinymce@^0.1 for a range
+./app kabinet:plugin list
+./app kabinet:plugin remove @kabinet/tinymce
+```
+
+It puts the plugin in `public/vendor/kabinet-plugins`, checked against the registry's hash, and the panel loads it
+without being listed in `plugins`. A plugin with a backend part names its crate in its `package.json`
+(`"kabinet": {"cargo": "kabinet-tinymce"}`, or `"kabinet-tinymce@0.1"`), and `install` runs `cargo add` for it in
+the app's directory unless the app's `Cargo.lock` has that crate already. Rebuild the app after that. `remove`
+leaves the backend part to you. `registry` is asked first, then npmjs.org: a private registry needs to hold only
+the packages that are not public, and its token is never sent to npmjs.org:
+
+```rust
+registry: std::env::var("KABINET_REGISTRY").ok().map(|url| kabinet::Registry {
+    url,
+    token: std::env::var("KABINET_REGISTRY_TOKEN").ok(),
+}),
+```
 
 ### Theme
 

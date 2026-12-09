@@ -65,9 +65,14 @@ From a checkout, `KABINET_PLUGIN_DIR=/path/to/panel/public/plugins/tinymce pnpm 
   wider or narrower one (`allow()`, `disallow()` or the panel's default; its attributes on every element). The
   server sanitizes in any case.
 - Label, helper text, errors, read-only, and a reset or server sync that replaces the content, as the built-in
-  field. TinyMCE's dark skin when the panel is dark.
-- More of TinyMCE's own options go in `options`, such as its language:
+  field. TinyMCE's dark skin when the panel is dark; switching the panel's theme reopens the editor in the new one,
+  the content kept (its undo history is not).
+- The panel's language: TinyMCE's translation for it from [tinymce-i18n](https://github.com/mklkj/tinymce-i18n)
+  on jsDelivr (`langs7`), none for English.
+- More of TinyMCE's own options go in `options` and win over the field's, such as a translation of your own:
   `['license_key' => 'gpl', 'options' => ['language' => 'uk', 'language_url' => '/tinymce/langs/uk.js']]`.
+- One editor for every RichEditor: the backend's panel default (`kabinet.rich_text.component` in Laravel) instead of
+  `->component(...)` on each field.
 - Until the script has loaded, or if it can't, the field shows the HTML as text and edits it so.
 - A `raw()` field (the server keeps any HTML) keeps any HTML here too: TinyMCE then allows every element and
   attribute.

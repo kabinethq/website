@@ -75,7 +75,7 @@ import { lucideDynamicIconImports } from '@lucide/icons/dynamic'
 
 createKabinet({ iconLoader: async name => (await lucideDynamicIconImports[name]?.())?.default }).mount('#app')
 ```
- The backend builds the menu (its order, groups and who sees what); groups show collapsible: closed at first, open when they hold the page shown, and the browser remembers which ones you opened. A group may have an icon too. A plugin
+ The backend builds the menu (its order, groups and who sees what); groups show collapsible: closed at first; the ones holding the page shown open and close again when it leaves them, and those you open stay open, remembered by the browser. A group may have an icon too. A plugin
 brings its own icons in `icons`; `registerIcons()` and the `Icon` component are exported for your own pages.
 
 ## The prebuilt panel
