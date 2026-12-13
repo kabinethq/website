@@ -56,6 +56,7 @@ The other items of `Resource` are optional:
 | `MENU` | `true` | `false` keeps it out of the menu; it stays registered and reachable |
 | `READONLY` | `false` | `true`: nobody creates or edits its records, whatever the policy says (see below) |
 | `FORM_MODE` | `FormMode::Page` | open create and edit on a page, in a `Modal` or in a `Drawer` |
+| `VIEW_MODE` | `None` | how the view page opens, `Some(FormMode::Page)` say; as `FORM_MODE` when `None` |
 | `presets()` | none | columns the server fills on create, such as the user's team |
 | `infolist()` | `None` | a read-only view page |
 | `actions()` | none | see [Actions](./actions) |
@@ -158,6 +159,7 @@ highlighting, not checked.
 
 A field, column, filter or entry without `label()` is labelled from its key: `unit_price` is "Unit price".
 Any field takes `.helper_text("As printed on the box.")`, a hint shown under it.
+`.full_width()` gives a field the form's whole width instead of the column the other fields share, such as a rich text editor.
 A file field takes 10 MB unless it sets `max_size()`, and a `FileUpload` needs `accept()`: without it the
 app stops at startup, since the field would refuse every file. Uploads no save took are deleted after a
 day (`kabinet:prune-uploads`).
@@ -172,6 +174,14 @@ record for good use the field's disk.
 ```rust
 config.filesystems.add_disk("archive", LocalDisk::new("storage/app/archive"));
 ```
+
+`.directory("dealers/avatars")` puts the field's new files in a folder of their own on its disk, each at
+`dealers/avatars/{upload id}`. The column keeps the whole place, so files saved before still open from where they are.
+
+An `ImageUpload` limits the image's size with `.dimensions(max_width, max_height, ratio)`, each `None` for any,
+read from the image's header on upload: `.dimensions(Some(200), Some(200), Some(1.0))` takes a square of at most
+200 × 200. A pixel off the ratio either way still fits. A wrong size is refused with "The image must be at most
+200 pixels wide." (or high), a wrong shape with "The image must have a width to height ratio of 1.".
 
 A `Select` takes its options from the enum, so the labels live in one place:
 
@@ -201,6 +211,11 @@ save, input sent for it is ignored, and what it holds stays. `.when_hidden(|reco
 instead while it is hidden, as the field's value type, for the record saved (`None` on create), written as is,
 unchecked: above, `|_| None` clears the reason once a product is published. `CheckboxList` takes it too; a file
 or many-to-many field always keeps its file or links.
+
+A field reads its value with `.value(|record| …)` instead of its column, as the field's value type: such as a
+heading the form shows from the title, `TextInput::new(Article::heading).value(|article: &Article|
+Some(article.title.to_uppercase()))`. Only the read: a save still writes the field's column. `CheckboxList` takes it
+too; a field over a related record (`of`) can't.
 
 A field is unique within a group of rows with `unique_where`: a code once per classifier, the classifier being
 another field of the form. Call it once per column. It reads the form's values as the record will hold them,
@@ -310,6 +325,9 @@ Repeater::new(Supplier::contacts)
     .max_items(5)
 ```
 
+`inline()` puts a row's fields on one line, like a table's, their labels once above the rows; a narrow screen
+stacks them again.
+
 A record shows the rows with every row field's key, in order, a missing one `null`; a NULL column is `[]`.
 A save stores only the row fields' keys, and `null` stores no rows. The server checks the list first
 (`required`, `min_items`, `max_items`), then each row by its fields, as on a create; a row's error is keyed
@@ -378,7 +396,7 @@ fn table() -> Table<Product, User> {
 | Column | Shows |
 | --- | --- |
 | `TextColumn` | text; `TextColumn::relationship` shows the related record's title, `TextColumn::to_many` the related records' |
-| `NumberColumn` | a number; `.summarize(Summary::Sum)` or `Summary::Avg` adds a total over the filtered rows |
+| `NumberColumn` | a number; `.summarize(Summary::Sum)` or `Summary::Avg` adds a total over the filtered rows, `.summarize_as(Summary::Sum, "Total")` names it (`Total 33 695`), `SummaryLabel::Hidden` shows the value alone (`33 695`) |
 | `BooleanColumn` | yes or no |
 | `BadgeColumn` | an `Options` enum, by its label |
 | `DateColumn` | a day (`civil::Date`), or a moment (`Timestamp`) in the user's time zone: the column's type decides |
@@ -388,6 +406,15 @@ The view page's `DateEntry::new(Order::shipped_at)` shows a day or a moment the 
 an entry over the field's column keeps what the field keeps, unless it takes its own `allow`, `disallow` or `raw`.
 
 Any column takes `.width("8rem")`. `.refresh(60)` reloads the rows every 60 seconds.
+
+`.searchable(false)` hides the search box though columns are searchable, and the resource gives no global search
+hits; pickers that list it still search. `.filters_dropdown(true)` puts the filters behind a Filters button
+(`filters_dropdown: true` in the schema), `false` above the table; without it, as the panel's
+[`filters_dropdown`](./index#filters) says. `.actions_column(true)` shows View, Edit and Delete buttons on each row,
+next to its actions, and a click on the row opens nothing (`actions_column: ["view", "edit", "delete"]` in the
+schema), `.actions_column_buttons([RowButton::Edit])` only those, `false` opens rows on a click; without it, as
+the panel's [`actions_column`](./index#actions-column) says. With the table's own column, `.actions_menu(true)`
+puts its buttons in the row's ⋯ menu instead of icons (`actions_menu: true`).
 
 ::: tip
 Only the sorts and filters the table declares are accepted. Anything else is a `422`, so a crafted
@@ -412,6 +439,22 @@ it, and the text goes in the record's `display`, beside its `values` (`{ "quanti
 there's none).
 Relationship columns, columns with a `component`, and infolist entries take `display` too; `FileEntry` and
 `ImageEntry` panic on it. A column hidden from the user takes its text with it. Call `visible` last.
+
+### Links
+
+`url` shows a value as a link to the address its closure gives for the record, in a new tab;
+`url_in_same_tab` opens it in the same one:
+
+```rust
+TextColumn::new(Client::email).url(|client: &Client| format!("mailto:{}", client.email))
+TextColumn::new(Client::name).url_in_same_tab(|client: &Client| client.archived.then(|| format!("/archive/{}", client.id)))
+```
+
+Return a `String`, or an `Option<String>` where `None` means no link for that record. An address is `http(s)`,
+`mailto:`, `tel:` or one on this site (`/…`, not `//…`); any other, such as `javascript:…`, is a bug in the app,
+and reading the record panics, naming the column. Rows and the view page carry the links under `urls`, beside
+`values` (`{ "email": { "url": "mailto:…", "new_tab": true } }`, absent when there's none). Relationship and
+computed columns and infolist entries take `url` too.
 
 ### Computed columns
 
@@ -517,6 +560,14 @@ has checked: `BooleanFilter::new(Product::active).query(|on| ...)`, `SelectFilte
 `RangeFilter::new(..).query(|min, max| ...)`. `computed(key, query)` on each makes a filter with no column of
 its own, such as for a computed column.
 
+A `TextFilter` is a text field: by default the column must equal the text (a `String` or `Option<String>`
+column); `query` matches it your own way, such as a phone number normalized and looked up exactly. The value
+arrives trimmed; a blank one is a `422`, "Must be text.", and a blank field sends none.
+
+```rust
+.filter(TextFilter::new(Client::phone).label("Phone").query(|phone| Client::phone.eq(e164(&phone))))
+```
+
 A `RangeFilter` takes `filter[price][min]=100&filter[price][max]=500`, either end may be left out. Its ends
 are whole numbers as JSON writes them: `1.5`, `1e2` or `007` is a `422`, "Must be a number.". On a `Decimal`
 column, `.decimal()` takes a fractional part too (`9.99`, not `.5` or `1.`), compared as a decimal, so no digit
@@ -524,6 +575,17 @@ is lost; the schema says `decimal`:
 
 ```rust
 .filter(RangeFilter::new(Invoice::total).decimal().label("Total"))
+```
+
+`.default(value)` starts a filter on a value: an option, `true`, a range's `json!({ "min": 5 })`;
+`.default_with(|| …)` asks on every request. `.required()` after it keeps it from being cleared: without a value
+the list takes the default, so a link or an export without the filter shows the same rows. A required filter
+without a default fails the panel's check at startup. Both come from the `FilterDefault` trait:
+
+```rust
+use kabinet::table::FilterDefault;
+
+.filter(SelectFilter::new(Order::status).label("Status").default(OrderStatus::Paid).required())
 ```
 
 To put a filter in a column's header instead of the filter bar, name it on the column:
@@ -535,7 +597,32 @@ To put a filter in a column's header instead of the filter bar, name it on the c
 `edit(key)`: the user can change the form field `key` from the cell (a pencil opens it with the fields that
 depend on it).
 
-The search box covers every column marked `.searchable()`, the related title included. Global search
+The search box covers every column marked `.searchable()`, the related title included. `Table::search`
+replaces that with your own condition for the term, such as an exact lookup on an indexed column picked by what
+the term looks like; the table is then searchable without `.searchable()` columns. The condition is one group,
+so its `OR` doesn't escape the filters:
+
+```rust
+Table::new().search(|term| match term {
+    term if term.contains('@') => Client::email.eq(term),
+    term => db::any([Client::phone.eq(e164(term)), Client::code.eq(term)]),
+})
+```
+
+`Table::query` changes the list's query after its search, filters and sort, given the filter values as the
+client sends them (defaults filled in): a computed column then reads what it eager loaded, narrowed by a filter,
+in one query for the page:
+
+```rust
+Table::new().query(|clients, filters| {
+    let project = filters.get("project").and_then(Value::as_str).and_then(|key| key.parse::<i64>().ok());
+    clients.with(Client::managements.query(move |managements| managements.filter(Management::project_id.eq(project))))
+})
+```
+
+A custom source searches by itself: `search` and `query` on its table fail the panel's check at startup.
+
+Global search
 across resources shows the table columns whose keys you return from `search_title()` and
 `search_subtitle()`, a related title too:
 
@@ -719,6 +806,126 @@ A table may open its records differently from the resource's `FORM_MODE`: `form_
 opens, their edit form and its **+ New**. Orders can open as pages from their own list and in a drawer from a
 customer's page: `Block::table(OrderResource::NAME).record_filter("customer_id").form_mode(FormMode::Drawer)`.
 
+The view page may open apart from the form: with `VIEW_MODE = Some(FormMode::Page)` and `FORM_MODE = FormMode::Drawer`
+a customer's card is a page, and its **Edit** opens the form in a drawer over it; after a save the card under it
+reloads. A table's `view_mode` does the same for the records it opens:
+`Block::relation("orders", OrderResource::NAME).view_mode(FormMode::Page).form_mode(FormMode::Drawer)`.
+
+Every row of a `Block::relation` is the page record's, so its table leaves out the column of the has-many's
+foreign key (`customer_id`), if it has one. `column_keys` picks the columns instead, in order:
+`Block::relation("orders", OrderResource::NAME).column_keys(["number", "total"])`. A morph-many's type and id
+columns stay unless `column_keys` leaves them out.
+
 ::: tip
 On the wire, every key is an opaque string, whether the column is an integer or a UUID.
 :::
+
+### A column of a related record
+
+A field may edit a column of the record's has-one or morph-one related record: `of` turns a field of the related
+model's column into one of the record's, keyed `relation.column`, with the relation's name and method. The form
+reads it from the related record and writes it there after saving the record; a record without one gets it made,
+tied to the record (its foreign key, and a morph's type). Fields of one relation go in one save.
+
+```rust
+#[model]
+pub struct Client {
+    pub id: i64,
+    pub email: String,
+    #[morph_one(ClientInfo::client)]
+    pub info: MorphOne<Option<ClientInfo>>,
+}
+
+Form::new()
+    .field(TextInput::new(ClientInfo::surname).label("Surname").required().of("info", Client::info))
+    .field(TextInput::new(ClientInfo::name).label("Name").of("info", Client::info))
+    .field(TextInput::new(Client::email).label("Email"))
+```
+
+The field is `info.surname` on the wire. Its rules are the form's: a new record's related one is made only from
+what the form sends, so the related column's `NOT NULL` doesn't make the field required. `of` takes a has-one or
+morph-one relation, one level deep; fields naming one relation over two models fail at startup. A field with
+`unique`, `when_hidden` or `value`, which mean the record's own columns, can't be one.
+
+## Record pages
+
+A record may have pages besides its view and edit pages, built of the same blocks as the view page:
+`/resources/clients/5/finance`.
+
+```rust
+use kabinet::RecordPage;
+
+fn record_pages() -> Vec<RecordPage<Client, User>> {
+    vec![
+        RecordPage::new("finance", "Finance", vec![
+            Block::infolist(Self::NAME),
+            Block::relation("payments", PaymentResource::NAME),
+        ])
+        .authorize(|user: &User, client: &Client| user.team_id == client.team_id),
+    ]
+}
+```
+
+Nothing links to a record page by itself: an action opens it, so you decide who sees the way there and where:
+`Effect::open_page::<ClientResource>(&client, "finance")`.
+
+Its address can still be typed, so the page checks for itself: who may view the record may open it, and
+`authorize` narrows that further (a 403 otherwise). A name is lowercase letters, digits, `_` and `-`, and not
+`index`, `create`, `view` or `edit` (`RecordPage::new` panics); a name there twice fails the startup check. Its
+tree is in the schema's `pages` under its name, so other modules add tabs and blocks to it as to any page; the
+schema lists the pages in `record_pages`. Without an infolist, the page reads the record's values as `{}`.
+
+## Extending from another module
+
+In a modular app, one module owns a resource and others add to it, without the owner knowing about them.
+Each other module calls `Panel::extend`:
+
+```rust
+panel.extend::<ManagerResource>(|extension| extension
+    .field(TextInput::new(Manager::phone_ext))
+    .column(TextColumn::new(Manager::phone_ext))
+    .action(Action::record("call", call)))
+```
+
+What a module adds goes after the resource's own fields, columns, filters and actions, unless the resource places
+it itself (`Form::extension_fields`, `Table::extension_columns`, `Table::extension_filters`).
+
+A module can also add blocks to the end of the resource's pages (`index`, `create`, `view`, `edit`), such as a
+relation manager of its own resource. The relation it lists comes along, as in `relations`:
+
+```rust
+panel.extend::<DealerResource>(|extension| extension
+    .relation(ToMany::morph_many("commissions", Dealer::commissions))
+    .blocks("edit", [Block::relation("commissions", CommissionResource::NAME).form_mode(FormMode::Drawer)]))
+```
+
+Or a tab at the end of the resource's tabs, when the resource names them. `sort` orders the added tabs among
+themselves; the name stays on the server:
+
+```rust
+// ClientResource
+fn pages() -> ResourcePages {
+    ResourcePages {
+        edit: vec![Block::form(Self::NAME), Block::tabs([("Phones", vec![/* ... */])]).name("client")],
+        ..ResourcePages::new(Self::NAME)
+    }
+}
+
+// another module
+panel.extend::<ClientResource>(|extension| extension
+    .relation(ToMany::has_many("orders", Client::orders, Order::client_id))
+    .tab("client", "Orders", vec![Block::relation("orders", OrderResource::NAME)], 20))
+```
+
+Tabs of one name on several pages (`view` and `edit`) all get the tab.
+To put the added tabs in the middle of its own, the resource places them by hand, in any tabs block; tabs of that
+name then don't also get them at the end:
+
+```rust
+Block::tabs([("Phones", vec![/* ... */]).into(), Block::extension_tabs("client"), ("Groups", vec![/* ... */]).into()])
+```
+
+A module may extend a resource before it is registered, or one that never is. Added items pass the same access
+checks as the resource's own. A key the resource or another module already uses fails the startup check, naming
+the module: so do a relation already on the page, a tab label already in its tabs, a block for a page the resource
+doesn't have, and a tab for tabs it doesn't name.

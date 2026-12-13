@@ -6,7 +6,7 @@
   "$defs": {
     "Effect": {
       "title": "Effect",
-      "description": "What the client does after an action: say something, open a record, download a file, tell custom components, show a component in a dialog, or leave a record that is gone.",
+      "description": "What the client does after an action: say something, open a record, download a file, tell custom components, show a component in a dialog, go to a URL, or leave a record that is gone.",
       "type": "object",
       "required": [
         "type"
@@ -29,6 +29,9 @@
         },
         {
           "$ref": "#/$defs/ModalEffect"
+        },
+        {
+          "$ref": "#/$defs/UrlEffect"
         }
       ]
     },
@@ -68,6 +71,11 @@
         },
         "record": {
           "$ref": "common.schema.json#/$defs/Key"
+        },
+        "page": {
+          "type": "string",
+          "description": "Since 1.10: the record page (`pages.record`) to open instead of its view page or form.",
+          "pattern": "^[a-z0-9_-]+$"
         }
       },
       "additionalProperties": false
@@ -357,6 +365,28 @@
         },
         "props": {
           "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlEffect": {
+      "title": "UrlEffect",
+      "description": "Since 1.7: the browser goes to `url`, an http(s) or same-site address, in a new tab when `new_tab`.",
+      "type": "object",
+      "required": [
+        "type",
+        "url"
+      ],
+      "properties": {
+        "type": {
+          "const": "url"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^(https?://|/(?!/))"
+        },
+        "new_tab": {
+          "const": true
         }
       },
       "additionalProperties": false

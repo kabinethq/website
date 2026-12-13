@@ -37,6 +37,28 @@ as by any column. Deeper keys chain: `options->phone->ext`.
 A key in JSON may hold null, so an empty field stores null there. `NumberInput` shows a number stored as text
 (`"1"`) as the number, and saves it back as one.
 
+### A column of a related record
+
+A field may edit a column of the record's has-one or morph-one related record: `TextInput::make('info.surname')`.
+The form reads it from the related record and writes it there after saving the record; a record without one
+gets it made, tied to the record (`withDefault()` works too). Fields of one relation go in one save.
+
+```php
+public function info(): MorphOne
+{
+    return $this->morphOne(ClientInfo::class, 'client')->withDefault();
+}
+
+Form::make([
+    TextInput::make('info.surname')->label('Surname')->required(),
+    TextInput::make('info.name')->label('Name'),
+    TextInput::make('email')->label('Email'),
+])
+```
+
+The relation must be a has-one or morph-one of the model, one level deep, or the panel fails to boot. The field's
+rules are the form's; `unique()` doesn't look into the related table.
+
 ## Shared options
 
 Every field has these methods.
@@ -46,6 +68,7 @@ Every field has these methods.
 | `make(string $key)` | Creates the field for the column (or the action value) `$key`. |
 | `label(string $label)` | The text shown next to the field and used in its error messages. |
 | `helperText(string $text)` | A hint shown under the field, such as a file's format. Keep it out of the label. |
+| `fullWidth()` | Takes the form's whole width, not the column the other fields share: a rich text editor. |
 | `required()` | The value must be present and not blank. See [Validation](#validation). |
 | `rule(Closure\|Rule $rule)` | A check of your own, after the built-in ones. Checked on the server only. See [Your own rules](#your-own-rules). |
 | `unique(?string $model = null, array $where = [])` | No other row may hold this value; with `$where`, among rows sharing those fields' values. Checked on the server only. See [Unique](#unique). |
@@ -252,8 +275,15 @@ CheckboxList::make('tags')->options(fn () => Tag::query()->orderBy('name')->pluc
 
 The server accepts only a list of listed values, each once. A stored `null` shows as none ticked.
 
-The value needn't be a column: a model mutator works too, and a create doesn't require it. The panel reads such a
-value from the model's `kabinetValues()` method, which returns them by key; they stay out of the model's own JSON.
+The value needn't be a column: a model mutator works too, and a create doesn't require it. The field reads such a
+value with `value()`, which takes the record:
+
+```php
+CheckboxList::make('tag_ids')->value(fn (Client $client) => $client->tags()->pluck('id')->map(fn ($id) => (string) $id)->all()),
+```
+
+`value()` works on any field and only reads: a save still hands the value to the model under the field's key. The
+model's `kabinetValues()` method, which returns such values by key, works too; they stay out of the model's own JSON.
 
 ```php
 public function kabinetValues(): array
@@ -398,6 +428,7 @@ Repeater::make('contacts')->label('Contacts')->fields([
 | `fields(array $fields)` | The fields of one row. Required. |
 | `minItems(int $min)` | At least `$min` rows. |
 | `maxItems(int $max)` | At most `$max` rows. |
+| `inline()` | A row's fields on one line, their labels once above the rows; stacked again on a phone. |
 
 A row field must be a `TextInput`, `MarkdownEditor`, `NumberInput`, `DatePicker`, `DateTimePicker`, `Select`
 or `Toggle`, with none of `visible`, `readonly`, `unique`, `sync`, `default`, `dependsOn` or `visibleWhen`.
@@ -420,6 +451,7 @@ FileUpload::make('spec_sheet')->label('Spec sheet')->accept(['.pdf', '.txt'])->m
 | --- | --- |
 | `accept(array $extensions)` | The extensions it takes, such as `['.pdf']`, compared without case. |
 | `maxSize(int $bytes)` | The largest file, in bytes. `FileUpload::MAX_SIZE` (10 MB) by default. |
+| `disk(string\|Closure $disk)`, `directory(string $directory)` | Where its files are kept: the disk (the panel's by default) and the folder on it. See [Files](./files#storage). |
 
 `accept()` is required: a `FileUpload` without it fails `validate()` when the app boots.
 
@@ -436,8 +468,9 @@ refused. Images are served inline, with the type their bytes show.
 ImageUpload::make('photo')->label('Photo')->maxSize(1024 * 1024),
 ```
 
-It has the same `accept()` and `maxSize()` as `FileUpload`, with the same 10 MB default. Calling `accept()`
-replaces the extension list, but the byte check still allows only the four image types. See [Files](./files).
+It has the same `accept()`, `maxSize()`, `disk()` and `directory()` as `FileUpload`, with the same 10 MB default.
+Calling `accept()` replaces the extension list, but the byte check still allows only the four image types.
+`dimensions(maxWidth: 200, maxHeight: 200, ratio: 1)` limits its size and shape. See [Files](./files).
 
 ## FileInput
 

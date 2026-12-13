@@ -38,6 +38,16 @@ Action::bulk('deactivate', function ($user, Product $product) {
 The answer counts the outcome: `{ total, succeeded, failed, failures }`. A user can also run a bulk action
 on every record the list matches, across all pages.
 
+To run once on all the selected records, such as one export of the selection, add `together()`. The handler
+gets the records as a list. Each is still found and authorized as for a bulk action; one that isn't is left
+out and counted as failed. The handler runs in one transaction, so if it fails, every record fails. A
+together action can't be queued: for a list too long for one request, use a queued standalone action.
+
+```php
+Action::bulk('export', fn ($user, array $documents, array $values) => ExportJob::dispatch($documents, $values))
+    ->together(),
+```
+
 For work on the list as a whole, use `Action::standalone`. Its handler gets a query of the records the user
 may see, narrowed by the list's filters:
 
@@ -56,7 +66,11 @@ The options read the same on every kind:
 | `label('Duplicate')` | the button's text; the name, capitalized, by default |
 | `confirm('Sure?')` | asks before running |
 | `group('More')` | shows the action in a dropdown with others of the group |
+| `inMenu()` | puts its button in the `⋯` menu where it shows (a card's header, a bulk bar), after the others |
 | `destructive()` | shows it red |
+| `showOn('table', 'view', 'edit')` | where a record action shows: a table's rows, the view page, the edit form; without it, `table` and `view` |
+| `icon('send')` | an icon on its button: a name the frontend's icons have (Lucide's) |
+| `button('icon')` | how its button shows: `icon`, `label` or `both`; the panel's `buttons` by default |
 | `authorize(fn (User $user) => …)` | who may run it at all; others don't see it |
 | `ability('view')` | the policy ability checked per record; `update` by default |
 | `visible(fn (Product $product) => …)` | record actions only: which records it is for now |
@@ -72,18 +86,16 @@ Action::record('discard', function ($user, Product $product) {
 
 ::: tip
 `bulkDeletes()` on the resource adds the built-in bulk delete; it returns who may use it, or `null` for none.
-Export and import (CSV / XLSX) come with the kabinet Pro package `kabinet/import-export`: add their actions after
-the built-in ones.
+Export (CSV / XLSX) comes with the `kabinet/export` package: add its action after the built-in ones.
 
 ```php
-use Kabinet\ImportExport\{Export, Import};
+use Kabinet\Export\Export;
 
 public function allActions(): array
 {
     return [
         ...parent::allActions(),
         Export::action($this)->authorize(fn (User $user) => $user->can('export', Product::class)),
-        Import::action($this, fn (User $user) => $user->isEditor()),
     ];
 }
 ```
@@ -185,8 +197,10 @@ Action::record('replicate', function ($user, Product $product, array $values) {
 | --- | --- |
 | `Effect::message('Done.')` | shows the message |
 | `Effect::open('products', $record)` | opens that record |
+| `Effect::open('clients', $record, page: 'finance')` | opens that record's page `finance`; see [Record pages](./resources#record-pages) |
 | `Effect::download('label.txt', $contents)` | the browser saves the file |
 | `Effect::modal('Stock', 'KeyValue', ['items' => …])` | shows a frontend component in a dialog |
+| `Effect::url('/previews/7', newTab: true)` | goes to an `http(s)` or same-site address, here in a new tab |
 | `Effect::event('prices.announced', [...])` | passes an event to your custom components |
 
 A record action answers with the record's envelope (`{ id, title, values, can, version }`) and its effect

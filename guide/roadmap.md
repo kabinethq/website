@@ -1,6 +1,6 @@
 # Roadmap
 
-kabinet is in the prototype stage. Each feature below was built as a separate experiment,
+kabinet is at 0.x. Each feature below was built as a separate experiment,
 specified as a protocol conformance suite first, and then implemented on all three cores.
 
 ## Proven in prototypes
@@ -29,8 +29,10 @@ specified as a protocol conformance suite first, and then implemented on all thr
 - Protocol versions: `major.minor` in every request (`X-Kabinet-Protocol`), `426` on another major; 1.0 is the
   first version.
 - A configurable API prefix: `/kabinet` by default.
-- Packages: `kabinet` for Rust, PHP and Go, the audit plugin for each, and `@kabinet/vue` — local only, not
-  published. All three cores pass the same 165 conformance tests with no schema violations.
+- Record pages. On PHP so far: page actions, links between records, and table settings each user keeps (columns,
+  density, rows per page).
+- Packages: `kabinet/laravel` (Packagist) and `@kabinet/vue` (npm) are published; the Rust and Go cores are not yet.
+  PHP passes the conformance suite of protocol 1.16; Rust and Go speak 1.11 and are catching up.
 
 ## Open
 
@@ -53,5 +55,6 @@ specified as a protocol conformance suite first, and then implemented on all thr
 
 The core is MIT: the protocol, the frontend and every backend, free for any use, commercial included. It covers a
 complete admin panel: CRUD, queued actions, notifications and realtime, global search, form sync, basic metrics and
-dashboards. kabinet Pro adds separate packages on top: import and export, page tabs, audit log, a role manager, SSO.
+dashboards, basic roles, a change log and simple export. kabinet Pro adds separate packages on top: import with a
+preview, page tabs, roles down to fields and records, an audit log with diffs and rollback, SSO.
 Contributions to the core are MIT with a DCO sign-off. Plugin authors choose their own license.

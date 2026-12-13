@@ -48,9 +48,12 @@ except where a section below says otherwise:
 | Method | Effect |
 | --- | --- |
 | `label(string $label)` | the entry's label |
+| `copyable()` | a button next to the value copies it as shown |
 | `visible(Closure $visible)` | an extra check on who sees it, on top of the field and column it shows |
 | `display(Closure $display)` | the server's text for the value; see [Display](./resources#display) |
 | `computed(Closure $value)` | a value worked out per record; see [Computed entries](#computed-entries) |
+| `url(Closure $url, bool $newTab = true)` | the value as a link: `fn (Model $record) => ?string`, an `http(s)`, `mailto:`, `tel:` or same-site (`/…`) address, `null` for none; in a new tab unless `newTab: false` |
+| `link(string\|false\|null $resource, ?Closure $record, ?string $opens)` | which record the value links to, or `false` for none; a related record's text links to it by itself; see [Links to records](./tables#links-to-records) |
 | `component(string $name, array $props = [])` | renders the entry with your own frontend component; see [Your own component](./resources#your-own-component) |
 
 ::: tip
@@ -59,7 +62,8 @@ Without `label()` an entry is labelled from its key: `category.name` becomes "Ca
 
 ### TextEntry
 
-Text. It has no methods of its own.
+Text. It has no methods of its own. A related record's (`client.email`) links to that record, as a
+[column's](./tables#links-to-records) does.
 
 ```php
 TextEntry::make('description')->label('Description'),
@@ -230,6 +234,9 @@ public function pages(): array
 An `infolist` block belongs only on a resource's own view page, and only for a resource that has an
 infolist. Anywhere else, the panel fails at boot. The same goes for `recordFilter`, which belongs only on
 view and edit pages.
+
+A related table is titled with its resource's label, unless a section around it says what it is. Give it your own
+title with `heading: 'Sign-ins'`, or none with `heading: false` (in a tab, say).
 
 ## How it relates to the form and table
 

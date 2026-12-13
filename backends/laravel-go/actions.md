@@ -52,12 +52,26 @@ func restockEmpty(ctx context.Context, _ *models.User, products *model.Builder[m
 | --- | --- |
 | `Label`, `Group` | the button text; actions of one group share a dropdown |
 | `Confirm`, `Destructive` | ask before running; show a danger button |
+| `Icon("send")` | an icon on its button: a name the frontend's icons have (Lucide's) |
+| `ShowOn(kabinet.ShowOnTable, kabinet.ShowOnEdit)` | where a record action shows: a table's rows (`ShowOnTable`), the view page (`ShowOnView`), the edit form (`ShowOnEdit`); without it, table and view |
+| `Button(kabinet.ButtonIcon)` | how its button shows: `ButtonIcon`, `ButtonLabel` or `ButtonBoth`; the panel's [`WithButtons`](./index#setup) by default |
 | `Authorize(ability)` | who may run it at all; others don't see it and get `403`. A standalone action, with no record for a policy, also needs the resource's `CanViewAny` |
 | `Policy(func(*M) auth.Ability[U])` | the per-record check; default is the resource's `CanUpdate` |
 | `Visible(func(*M) bool)` | offer it only on records in this state, such as paid orders; others get `403` |
 
 A bulk action answers with `{ total, succeeded, failed, failures }`. Each record is authorized on its own
 and runs in its own transaction, so one refused record doesn't stop the others.
+
+To run once on all the selected records, such as one export of the selection, use `BulkTogetherAction`.
+The handler gets the records as a slice. Each is still found and authorized as for a bulk action; one that
+isn't is left out and counted as failed. The handler runs in one transaction, so if it fails, every record
+fails. A together action can't be `Queued`: for a list too long for one request, use a standalone action.
+
+```go
+kabinet.BulkTogetherAction("print_labels", printLabels),
+
+func printLabels(ctx context.Context, _ *models.User, products []*models.Product, _ kabinet.NoValues) error { /* … */ }
+```
 
 Each record says which record actions this user may run on it now, in `can.actions` (`["ship"]`): the
 panel runs every check the action's endpoint does — `Authorize`, the record's state, `Visible`, the policy — so
@@ -155,8 +169,10 @@ func replicate(ctx context.Context, _ *models.User, product *models.Product, val
 | --- | --- |
 | `kabinet.ShowMessage(text)` | shows a message |
 | `kabinet.OpenRecord(resource, key)` | opens the record: its view page, or its form |
+| `kabinet.OpenRecordPage(resource, key, page)` | opens the record's [record page](./resources#record-pages) |
 | `kabinet.DownloadFile(name, content)` | downloads the file; only this user can fetch it |
 | `kabinet.Modal(title, component, props)` | shows a frontend component, such as `"KeyValue"`, in a dialog |
+| `kabinet.OpenURL(url, newTab)` | goes to an http(s) address or a same-site path, such as `"/previews/7"`, here or in a new tab |
 | `kabinet.Event(name, payload)` | hands an event to your custom components |
 
 You don't return an effect for a deleted record: when an action removes its record, the panel answers

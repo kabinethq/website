@@ -32,6 +32,13 @@
         },
         "layout": {
           "$ref": "#/$defs/Layout"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "resource.schema.json#/$defs/Action"
+          },
+          "description": "Since 1.12: the page's own actions, on no records (`standalone`), run by `POST /kabinet/pages/{page}/actions/{name}`, answering a `StandaloneResult`. Absent: none."
         }
       },
       "additionalProperties": false
@@ -189,7 +196,7 @@
     },
     "TableBlock": {
       "title": "TableBlock",
-      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key. `relation`: a relation manager by the page record's relation: its rows are the record's related records (`via`), and \"+ New\" makes one of them. `form_mode`: how a record opened from it shows (its view, its form, + New), over the resource's own: a list opening pages, its relation manager drawers.",
+      "description": "A resource's list. `id`: the block's name, for a detail's `master` (a named table's rows select instead of opening). `master`: the key of the row selected in table `block` goes into `filter[filter]`. `filters`: fixed `filter[...]` values, never shown. `actions`: the actions it offers (all of the resource's when absent). `record_filter`: a relation manager's filter, which gets the page record's key. `relation`: a relation manager by the page record's relation: its rows are the record's related records (`via`), and \"+ New\" makes one of them. `open`: how a record opened from it shows (its view, its form, + New), over the resource's own: a list opening pages, its relation manager drawers.",
       "type": "object",
       "required": [
         "type",
@@ -266,8 +273,46 @@
           },
           "additionalProperties": false
         },
-        "form_mode": {
-          "$ref": "resource.schema.json#/$defs/FormMode"
+        "columns": {
+          "type": "array",
+          "description": "Since 1.11. The table's columns this block shows, in this order; all of them when absent. A relation manager without it leaves out the columns that only name the page record (its foreign key, a morph's type and id).",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "per_page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Since 1.14. This block's page size, over its resource table's; it joins the sizes the user may pick."
+        },
+        "heading": {
+          "description": "Since 1.14. The card's heading: this text, or `false` for none. Absent: a relation manager's is its resource's label, unless a labelled section around it already names it; other tables have none.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "const": false
+            }
+          ]
+        },
+        "open": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "How this table's records open, when not as the resource's `open`. Since 1.14 (was `form_mode`, `view_mode`).",
+          "properties": {
+            "form": {
+              "$ref": "resource.schema.json#/$defs/FormMode"
+            },
+            "view": {
+              "$ref": "resource.schema.json#/$defs/FormMode"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,

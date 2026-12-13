@@ -88,6 +88,11 @@ Without `Finds` the table has no keys (`keyed: false` in its schema): rows come 
 `can`, and the frontend shows no checkboxes, no row actions and doesn't open them. Such a resource has no
 global search either.
 
+`fn export() -> bool { true }` gives a report the queued `export` (CSV or Excel) of its table as it shows, for
+whoever may view it: the columns' labels, their text (a badge's option label) and the summaries last, for the
+list's filters, search and order. A filter the report can't do without starts on its own value with
+`.default(OrderStatus::Paid).required()` ([Filters](./resources#filters-and-search)).
+
 `ArraySource` is for a few hundred rows. A longer list pages in its own query: implement `Lists` and return
 `Page::new(records).total(total)`. `source::in_memory(rows, &query)` is what `ArraySource` does with its rows,
 for a source of your own that has them all at hand.
@@ -245,6 +250,7 @@ isn't cut: it answers 422, keyed `list`. Narrow it with filters, or page it.
 
 ## What a custom resource doesn't have
 
-- Actions, presets, soft deletes and restore, import and export: `CustomResource` has no place for them.
+- Actions other than the built-in `export`, presets, soft deletes and restore, import: `CustomResource` has no
+  place for them.
 - File fields and uploads.
 - Search and sort by a `to` column.

@@ -159,8 +159,9 @@ served, and the log says so. `domain` puts the API on that host too.
 
 `version` picks the `@kabinet/vue` release: exact (`"0.2.1"`) or a range (`"^0.2.1"`). By default it is the range
 this crate speaks with. The CDN serves a range's newest release; `kabinet:install` downloads it, and running it
-again after a new release fetches that one. The crate writes no config, so `kabinet:install` and
-`kabinet:install --frontend` do the same: download the panel, for example in a deploy step.
+again after a new release fetches that one, and updates the installed plugins (below). The crate writes no
+config, so `kabinet:install` only does those two: `--frontend` only downloads the panel and `--plugins` only
+updates the plugins, for example in a deploy step.
 
 ```sh
 ./app kabinet:install
@@ -173,6 +174,7 @@ rebuild either.
 
 ```sh
 ./app kabinet:plugin install @kabinet/tinymce        # the newest release; @kabinet/tinymce@^0.1 for a range
+./app kabinet:plugin update                          # each to the newest release in its range
 ./app kabinet:plugin list
 ./app kabinet:plugin remove @kabinet/tinymce
 ```
@@ -180,8 +182,9 @@ rebuild either.
 It puts the plugin in `public/vendor/kabinet-plugins`, checked against the registry's hash, and the panel loads it
 without being listed in `plugins`. A plugin with a backend part names its crate in its `package.json`
 (`"kabinet": {"cargo": "kabinet-tinymce"}`, or `"kabinet-tinymce@0.1"`), and `install` runs `cargo add` for it in
-the app's directory unless the app's `Cargo.lock` has that crate already. Rebuild the app after that. `remove`
-leaves the backend part to you. `registry` is asked first, then npmjs.org: a private registry needs to hold only
+the app's directory unless the app's `Cargo.lock` has that crate already. Rebuild the app after that. `update`
+keeps each plugin in the range it was installed with (`^` its release when none was given), so a new minor of a
+0.x plugin waits for an `install` that names it. `remove` leaves the backend part to you. `registry` is asked first, then npmjs.org: a private registry needs to hold only
 the packages that are not public, and its token is never sent to npmjs.org:
 
 ```rust
@@ -212,6 +215,37 @@ themes the frontend has, and their choice stays on their device. Without `picker
 ```rust
 kabinet::Theme { name: Some("slate".into()), picker: true, ..Default::default() }
 ```
+
+### Buttons
+
+Buttons show an icon and their label. Set `buttons` to `ButtonShow::Label` for text only, or `ButtonShow::Icon`
+for icons alone (the label becomes the tooltip); an action may say its own with `.button(…)`. A button without
+an icon shows its label. The bootstrap carries it as `buttons` when set:
+
+```rust
+config.set(kabinet::Settings { buttons: Some(kabinet::ButtonShow::Icon), ..Default::default() });
+```
+
+### Filters
+
+Tables show their filters above the list. Set `filters_dropdown` to put them behind a Filters button instead,
+unless a table says its own (`Table::filters_dropdown`):
+
+```rust
+config.set(kabinet::Settings { filters_dropdown: true, ..Default::default() });
+```
+
+### Actions column
+
+Set `actions_column` to show buttons on each row, next to its actions, so a click on the row opens nothing:
+`RowButton::ALL` (View, Edit and Delete) or only some of them. A table may say its own (`Table::actions_column`):
+
+```rust
+config.set(kabinet::Settings { actions_column: Some(kabinet::RowButton::ALL.into()), ..Default::default() });
+```
+
+Set `actions_menu: true` too to put those buttons in the row's ⋯ menu, above its actions, instead of icons; a table
+with its own column says its own (`Table::actions_menu`).
 
 ### Time zone
 

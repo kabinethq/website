@@ -32,6 +32,7 @@ class SupplierResource extends Resource
     public const ICON = 'truck';            // optional: an icon's name in the frontend's registry (Lucide names)
     public const SORT = 10;                 // optional: its place in the menu among its siblings, lower first (see Menu)
     public const FORM_MODE = 'modal';       // page (default), modal or drawer
+    public const VIEW_MODE = 'page';        // optional: how the view page opens, FORM_MODE when absent
     public const SEARCH_TITLE = 'name';     // a table column: adds the resource to global search
     public const MENU = false;              // optional: keep it out of the menu built from resources
     public const READONLY = true;           // optional: no create or edit, whatever the policy says
@@ -395,6 +396,11 @@ own list and in a drawer from a customer's page:
 Block::tabs([Block::tab('Orders', [Block::relation('orders', OrderResource::NAME, formMode: 'drawer')])]),
 ```
 
+The view page may open apart from the form: with `VIEW_MODE = 'page'` and `FORM_MODE = 'drawer'` a customer's card
+is a page, and its **Edit** opens the form in a drawer over it; after a save the card under it reloads. A table's
+`viewMode` does the same for the records it opens: `Block::relation('orders', OrderResource::NAME, viewMode: 'page',
+formMode: 'drawer')`.
+
 ### Relation managers
 
 `Block::relation` lists a to-many relation of the page's record with another resource: its table, filters and
@@ -417,7 +423,47 @@ panel reads the rest from the relation itself and checks both at boot.
 The list is the other resource's own: its scope, its policies. `recordFilter` still works for a filter that
 isn't a relation.
 
+Every row is the page record's, so the columns that only say so (the foreign key, a morph's type and id) are left
+out. To show other columns, or the table's in another order, name them; any table block takes `columns`:
+
+```php
+Block::relation('phones', PhoneResource::NAME, columns: ['phone', 'type', 'default']),
+```
+
+A key that isn't a column of the resource's table throws at boot.
+
 For two tables side by side, where picking a row in one filters the other, see [Pages](./pages).
+
+## Record pages
+
+A record may have pages besides its view and edit pages, built of the same blocks as the view page:
+`/resources/clients/5/finance`.
+
+```php
+use Kabinet\RecordPage;
+
+public function recordPages(): array
+{
+    return [
+        RecordPage::make('finance', 'Finance', [
+            Block::infolist(self::NAME),
+            Block::relation('payments', PaymentResource::NAME),
+        ])->authorize(fn (User $user, Client $client) => $user->can('finance', $client)),
+    ];
+}
+```
+
+Nothing links to a record page by itself: an action opens it, a table's rows ([`opens`](./tables#where-a-row-opens)) or
+a value's [`link`](./tables#links-to-records), so you decide who sees the way there and where.
+
+```php
+Action::make('finance')->label('Finance')->showOn('view')
+    ->handle(fn (Client $client) => Effect::open(ClientResource::NAME, $client, page: 'finance'));
+```
+
+Its address can still be typed, so the page checks for itself: who may view the record may open it, and
+`authorize()` narrows that further (a 403 otherwise). A name is lowercase letters, digits, `_` and `-`, and not
+`index`, `create`, `view` or `edit`. Other modules add tabs to its named tab blocks as on any page.
 
 ## Extending from another module
 
@@ -454,8 +500,37 @@ public function table(): Table
 }
 ```
 
+A module can also add blocks to the end of the resource's pages (`index`, `create`, `view`, `edit`), such as a
+relation manager of its own resource on the owner's edit page:
+
+```php
+$kabinet->extend(DealerResource::class, fn (Extension $e) => $e
+    ->blocks('edit', Block::relation('commissions', CommissionResource::NAME, formMode: 'drawer')));
+```
+
+Or a tab at the end of the resource's tabs, when the resource names them. `sort` orders the added tabs among
+themselves; the name stays on the server:
+
+```php
+// ClientResource::pages()
+'edit' => [Block::form(self::NAME), Block::tabs([Block::tab('Phones', [/* ... */])], name: 'client')],
+
+// another module
+$kabinet->extend(ClientResource::class, fn (Extension $e) => $e
+    ->tab('client', 'Orders', [Block::relation('orders', OrderResource::NAME)], sort: 20));
+```
+
+Tabs of one name on several pages (`view` and `edit`) all get the tab. The name is optional: unnamed tabs take
+no tabs from modules. To put the added tabs in the middle of its own, the resource places them by hand, with or
+without a name on the block:
+
+```php
+Block::tabs([Block::tab('Phones', [/* ... */]), ...$this->extensionTabs('client'), Block::tab('Groups', [/* ... */])])
+```
+
 - **Any order.** A module may extend a resource before it is registered, or one that never is (its module is off).
 - **Same access.** Added fields, columns and actions pass the same checks as the resource's own: `visible()`,
   the policy, `authorize()`.
 - **Clashes fail the boot.** A key the resource or another module already uses is an error that names the class
-  that called `extend`.
+  that called `extend`: so is a relation already on the page, a tab label already in its tabs, a block for a page the
+  resource doesn't have, and a tab for tabs it doesn't name.

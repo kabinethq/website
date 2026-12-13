@@ -47,6 +47,7 @@ Then pass it to `kabinet.New`. Other options of `Resource`:
 | `ReadOnly` | nobody creates or edits its records, whatever `CanCreate` and `CanUpdate` say; view, delete and actions work as before |
 | `Rules` | checks over several form fields (see [Checks over several fields](#checks-over-several-fields)) |
 | `FormMode` | `kabinet.FormPage` (default), `kabinet.FormModal` or `kabinet.FormDrawer` |
+| `ViewMode` | how the view page opens, the same values; as `FormMode` when unset |
 | `SoftDeletes` | deleted records go to the trash; with `CanRestore` and `CanForceDelete` |
 | `BulkDelete` | an ability that offers bulk delete (and restore, force delete) |
 | `Export`, `Import` | built-in CSV / XLSX actions: `Export: true`, `Import: <ability>` |
@@ -87,6 +88,15 @@ column's `RichEditor` (the panel's default for a computed value or a column with
 text: the editor shows the value formatted, what is typed must be valid JSON that fits `T`, and it is stored
 decoded; an empty editor stores null. A `db.JSON[jsontext.Value]` keeps its keys' order; a map's come sorted.
 `HelperText("…")` shows a hint under a field, in resource and action forms alike.
+`FullWidth()` gives a field the form's whole width instead of the column the other fields share, such as a rich text editor.
+
+A file field keeps its files on the panel's disk unless `Disk("archive")` (or `DiskOf`, per record) names another;
+`Directory("dealers/avatars")` puts its new files in a folder of their own there, each at
+`dealers/avatars/{upload}/{name}`. The column keeps the whole path, so files saved before still open from where
+they are. An `ImageUpload` limits the image's size with `Dimensions(maxWidth, maxHeight, ratio)`, `0` for any,
+read from the image's header on upload: `Dimensions(200, 200, 1)` takes a square of at most 200 × 200, a pixel
+off the ratio either way still fitting. A wrong size is refused with "The image must be at most 200 pixels wide."
+(or high), a wrong shape with "The image must have a width to height ratio of 1.".
 
 ### Rich text markup
 
@@ -202,6 +212,11 @@ create and for a `Source`'s record; the form's `Rules` see that value, or the st
 the fields that read it are checked again with their stored values: only whether they're required and still an
 option, not their own rules, so a value saved before a rule doesn't block an unrelated edit. `Default` takes a
 single value (text, a number, a boolean), and `DependsOn()` with no keys is none.
+
+A field reads its value with `Value(func(record any) any)` instead of its column, `record` being the `*M` read,
+as the client edits it: `TextInput("heading").Value(func(record any) any { return
+strings.ToUpper(record.(*Article).Title) })` shows a heading from the title. Only the read: a save still writes the
+field's column.
 
 ### Checks over several fields
 
@@ -357,6 +372,9 @@ kabinet.Repeater[models.Contact]("contacts").Label("Contacts").Fields(
 ).MaxItems(5),
 ```
 
+`Inline()` puts a row's fields on one line, like a table's, their labels once above the rows; a narrow screen
+stacks them again.
+
 A row field that may be left empty needs a pointer type, as a column does. The client gets a list, `[]` for a NULL
 column, and every row has each field's key, in order; a save keeps only those keys and stores `null` as no rows.
 `MinItems` and `MaxItems` bound the count. The list is checked first, then each row by its fields, as a create
@@ -426,7 +444,17 @@ Table: kabinet.Table{
 A `DateColumn` (and a `DateEntry` on the view page) shows a day, or with `Time()` a moment in the user's time zone.
 
 `PerPage` (10 unless set) is 1 to 100, as a client's `per_page` is; another value stops the app at startup.
-Summaries are counted over every filtered row, not just the current page.
+
+`NoSearchBox: true` hides the search box though columns are searchable, and the resource gives no global search hits;
+pickers that list it still search. `FiltersDropdown: new(true)` puts the filters behind a Filters button
+(`filters_dropdown: true` in the schema), `new(false)` above the table; nil: as the panel's
+[`WithFiltersDropdown`](./index#setup) says. `ActionsColumn: []kabinet.RowButton{kabinet.RowView,
+kabinet.RowEdit}` shows those buttons on each row, next to its actions, and a click on the row opens nothing
+(`actions_column: ["view", "edit"]` in the schema; `RowDelete` too); `NoActionsColumn: true` opens rows on a
+click; neither: as the panel's [`WithActionsColumn`](./index#setup) says. With its own column, `ActionsMenu: true`
+puts the buttons in the row's ⋯ menu instead of icons (`actions_menu: true`).
+Summaries are counted over every filtered row, not just the current page. `SummarizeAs(kabinet.Sum, "Разом")` shows a
+summary under the app's own name (`Разом 33 695`); `SummarizeAs(kabinet.Sum, "")` shows the value alone (`33 695`).
 
 ### Display
 
@@ -446,6 +474,20 @@ func stockText(_ any, product *models.Product) string {
 	return fmt.Sprintf("%d in stock", product.Quantity)
 }
 ```
+
+### Links
+
+`URL` shows a column's or an entry's value as a link to the address its func, a `func(record *M) string`, gives
+for the record; `""` means no link for that record. The second argument opens it in a new tab:
+
+```go
+kabinet.TextColumn("email").URL(func(c *models.Client) string { return "mailto:" + c.Email }, true),
+```
+
+An address is `http(s)`, `mailto:`, `tel:` or one on this site (`/…`, not `//…`); any other, such as
+`javascript:…`, is a bug in the app, and reading the record panics, naming the column. Rows and the view page carry
+the links under `urls`, beside `values` (`{"email": {"url": "mailto:…", "new_tab": true}}`, absent when there's
+none). A func that doesn't take the resource's model panics at startup; a file or image entry has no link.
 
 ### Computed columns
 
@@ -523,6 +565,16 @@ Filters: []*kabinet.Filter{
 },
 ```
 
+A `TextFilter` is a text field: by default the column must equal the text; `Query` matches it your own way,
+such as a phone number normalized and looked up exactly. The value arrives trimmed; a blank one is a `422`,
+"Must be text.", and a blank field sends none.
+
+```go
+kabinet.TextFilter("phone").Label("Phone").Query(func(clients *model.Builder[Client], phone any) *model.Builder[Client] {
+	return clients.WhereEq("phone", e164(phone.(string)))
+}),
+```
+
 A `RangeFilter` is `filter[price][min]=100&filter[price][max]=500`, either end may be left out. Its bounds are
 whole numbers, as JSON writes them; on a decimal column add `Decimal()` and they may have a fractional part
 (`9.99`; still not `.5`, `1e2` or `007`), bound as text so the database compares them without losing a digit. A
@@ -549,8 +601,42 @@ still checks the value first, then `fn` gets it: a `bool`, an option's value, a 
 in UTC). The condition is grouped, so an `OR` in it stays inside the user's scope. See
 Computed columns.
 
+`Default(value)` starts a filter on a value: an option, `true`, a range's `map[string]any{"min": 5}`; a
+`func() any` is asked on every request. `Required()` keeps it from being cleared: without a value the list takes
+the default, so a link or an export without the filter shows the same rows. A required filter without a default
+fails at startup:
+
+```go
+kabinet.SelectFilter[models.OrderStatus]("status").Label("Status").Default(models.Paid).Required(),
+```
+
 The table's search box searches every `Searchable()` column, ignoring case; `%`, `_` and `\` in the search are
-literal on every database. Global search, across resources, covers
+literal on every database. The table's `Search` replaces that with your own query for the term, such as an exact
+lookup on an indexed column picked by what the term looks like; the table is then searchable without
+`Searchable()` columns. It runs in a where-group of its own, so its `OrWhere` doesn't escape the filters:
+
+```go
+Search: func(clients *model.Builder[Client], term string) *model.Builder[Client] {
+	if strings.Contains(term, "@") {
+		return clients.WhereEq("email", term)
+	}
+	return clients.WhereEq("phone", e164(term)).OrWhereEq("code", term)
+},
+```
+
+The table's `Query` changes the list's query after its search, filters and sort, given the filter values as the
+client sends them (defaults filled in): a computed column then reads what it eager loaded, narrowed by a filter,
+without a query per row:
+
+```go
+Query: func(clients *model.Builder[Client], filters map[string]any) *model.Builder[Client] {
+	return clients.WithQuery[Management]("managements", func(m *model.Builder[Management]) *model.Builder[Management] {
+		return m.WhereEq("project_id", filters["project"])
+	})
+},
+```
+
+A source searches by itself: `Search` and `Query` on a `SourceResource`'s table fail at startup. Global search, across resources, covers
 every resource with a `SearchTitle`. That column is also the record's `title`, on every record the panel
 answers with (rows, the form, the view page), to users who see the column.
 
@@ -700,6 +786,39 @@ A table may open its records differently from the resource's `FormMode`: `FormMo
 records it opens, their edit form and its **+ New**. Orders can open as pages from their own list and in a drawer
 from a customer's page: `kabinet.RelationBlock[models.Customer, models.Order]("orders", "orders").FormMode(kabinet.FormDrawer)`.
 
+The view page may open apart from the form: with `ViewMode: kabinet.FormPage` and `FormMode: kabinet.FormDrawer` a
+customer's card is a page, and its **Edit** opens the form in a drawer over it; after a save the card under it
+reloads. A block's `ViewMode` does the same for the records it opens:
+`kabinet.RelationBlock[models.Customer, models.Order]("orders", "orders").ViewMode(kabinet.FormPage).FormMode(kabinet.FormDrawer)`.
+
+### A column of a related record
+
+A field may edit a column of the record's has-one or morph-one related record: `Of` takes the relation, declared
+with `HasOne`, and the field's key becomes `info.surname`. The form reads it from the related record and writes it
+there after saving the record; a record without one reads null and gets it made, tied to the record (its foreign
+key, and its morph type for a morph-one). Fields of one relation go in one save.
+
+```go
+type Client struct {
+	ID    int64
+	Email string
+	Info  *ClientInfo `json:"info,omitzero" model:"morph_one,name=client"`
+}
+
+info := kabinet.HasOne[models.Client, models.ClientInfo]("info")
+
+Form: kabinet.Form{
+	kabinet.TextInput("surname").Label("Surname").Required().Of(info),
+	kabinet.TextInput("name").Label("Name").Of(info),
+	kabinet.TextInput("email").Label("Email"),
+},
+```
+
+`HasOne` stops the app at startup unless the model has a `has_one` or `morph_one` field by that name, of the
+related type; a dotted field without `Of` (or with another model's relation) stops it with "`info` must be a
+has-one or morph-one relation of the model, one level deep." The field's rules are the form's: the related
+column's NOT NULL doesn't make it required. It has no `Unique`, `UniqueWhere`, `WhenHidden` or `Value`.
+
 ### Relation managers
 
 `RelationBlock` lists a to-many relation of the page's record with another resource: its table, filters and
@@ -724,9 +843,39 @@ Edit: []*kabinet.Block{kabinet.FormBlock("products"), kabinet.RelationBlock[mode
 The list is the other resource's own: its scope, its policies. `RecordFilter` still works for a filter that
 isn't a relation.
 
+Every row is the page record's, so the table leaves out the columns that only say so: a has-many's foreign key, a
+morph-many's type and id columns (`imageable_type`, `imageable_id`), those of them it has. `ColumnKeys` picks the
+columns instead, in order: `kabinet.RelationBlock[models.Customer, models.Order]("orders", "orders").ColumnKeys("number", "total")`.
+
 ::: tip
 Keys are strings in the protocol whatever the column type: the demo's suppliers use UUIDs.
 :::
+
+## Record pages
+
+A record may have pages besides its view and edit pages, built of the same blocks as the view page:
+`/resources/clients/5/finance`.
+
+```go
+RecordPages: []kabinet.RecordPage[models.Client, models.User]{{
+	Name: "finance", Label: "Finance",
+	Blocks: []*kabinet.Block{
+		kabinet.InfolistBlock("clients"),
+		kabinet.RelationBlock[models.Client, models.Payment]("payments", "payments"),
+	},
+	Authorize: policies.SeeFinance,
+}},
+```
+
+Nothing links to a record page by itself: an action opens it, so you decide who sees the way there and where:
+`kabinet.OpenRecordPage("clients", client.ID, "finance")`.
+
+Its address can still be typed, so the page checks for itself: who may view the record may open it, and
+`Authorize` (a `func(record *M) auth.Ability[U]`, nil for none) narrows that further (a 403 otherwise). A name is
+lowercase letters, digits, `_` and `-`, and not `index`, `create`, `view` or `edit`; a bad name, or one there
+twice, panics at startup. Its tree is in the schema's `pages` under its name, so other modules add tabs and blocks
+to it as to any page; the schema lists the pages in `record_pages`. Without an infolist, the page reads the
+record's values as `{}`.
 
 ## Extending from another module
 
@@ -761,9 +910,49 @@ Table: kabinet.Table{
 },
 ```
 
+`Blocks` adds blocks to the end of the resource's pages, by page (`index`, `create`, `view`, `edit`), such as a
+relation manager of the module's own resource:
+
+```go
+kabinet.Extend(kabinet.Extension[models.Dealer, models.User]{
+	Resource: "dealers",
+	Blocks: map[string][]*kabinet.Block{
+		"edit": {kabinet.RelationBlock[models.Dealer, models.Commission]("commissions", "commissions").FormMode(kabinet.FormDrawer)},
+	},
+})
+```
+
+Or tabs at the end of the resource's tabs, when the resource names them (`Named`), by that name. `Sort` orders
+the added tabs among themselves; the name stays on the server:
+
+```go
+// the clients resource
+Pages: kabinet.Pages{Edit: []*kabinet.Block{
+	kabinet.FormBlock("clients"),
+	kabinet.Tabs(kabinet.Tab("Phones" /* ... */)).Named("client"),
+}},
+
+// in the orders module
+kabinet.Extend(kabinet.Extension[models.Client, models.User]{
+	Resource: "clients",
+	Tabs: map[string][]kabinet.AddedTab{
+		"client": {{Label: "Orders", Blocks: []*kabinet.Block{kabinet.RelationBlock[models.Client, models.Order]("orders", "orders")}, Sort: 20}},
+	},
+})
+```
+
+Tabs of one name on several pages (`view` and `edit`) all get the tab.
+To put the added tabs in the middle of its own, the resource places them by hand, in any tabs block; tabs of that
+name then don't also get them at the end:
+
+```go
+kabinet.Tabs(kabinet.Tab("Phones" /* ... */), kabinet.ExtensionTabs("client"), kabinet.Tab("Groups" /* ... */))
+```
+
 - **Any order.** An extension may come before its resource in `New`, or name one the panel doesn't have (its
   module is off).
 - **Same access.** Added fields, columns and actions pass the same checks as the resource's own: `Visible`, the
   abilities, `Authorize`.
 - **Clashes fail the startup.** A key the resource or another module already uses panics, naming the function
-  that called `Extend`.
+  that called `Extend`: so do a relation already on the page, a tab label already in its tabs, a block for a page
+  the resource doesn't have, and a tab for tabs it doesn't name.

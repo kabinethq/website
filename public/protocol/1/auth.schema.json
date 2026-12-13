@@ -18,7 +18,7 @@
     },
     "ChannelAuth": {
       "title": "ChannelAuth",
-      "description": "The Pusher protocol's signature for a private channel (`POST {realtime.authEndpoint}`).",
+      "description": "The Pusher protocol's signature for a private channel (`POST {realtime.auth_endpoint}`).",
       "type": "object",
       "required": ["auth"],
       "properties": {
@@ -28,7 +28,7 @@
     },
     "ConnectionToken": {
       "title": "ConnectionToken",
-      "description": "A Centrifugo connection token for the signed-in user (`POST {realtime.authEndpoint}`): a JWT (HS256) whose `sub` is the user's key and `exp` its expiry.",
+      "description": "A Centrifugo connection token for the signed-in user (`POST {realtime.auth_endpoint}`): a JWT (HS256) whose `sub` is the user's key and `exp` its expiry.",
       "type": "object",
       "required": ["token"],
       "properties": {
@@ -38,7 +38,7 @@
     },
     "RealtimeAuth": {
       "title": "RealtimeAuth",
-      "description": "What `POST {realtime.authEndpoint}` answers: the transport's own authorization.",
+      "description": "What `POST {realtime.auth_endpoint}` answers: the transport's own authorization.",
       "oneOf": [{ "$ref": "#/$defs/ChannelAuth" }, { "$ref": "#/$defs/ConnectionToken" }]
     }
   }

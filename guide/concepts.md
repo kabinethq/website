@@ -1,7 +1,7 @@
 # Concepts
 
-Short definitions of the building blocks. Each one is implemented and tested on all three cores
-in the prototypes; names and shapes may still change.
+Short definitions of the building blocks. Each one is implemented on all three cores;
+names and shapes may still change.
 
 ## Resources
 
@@ -53,8 +53,8 @@ A bulk action can run on a selection or on **all records** matching the list's f
 An action's result can carry **effects**: refresh the table, open a record, download a file, show a modal,
 or send an event to your own components.
 
-Import and export (CSV / XLSX) are standalone actions from kabinet Pro (`kabinet/import-export` on PHP; the Rust
-and Go cores still ship them built in).
+Export (CSV / XLSX) is a standalone action: the `kabinet/export` package on PHP, built in on Rust and Go. Import comes
+from kabinet Pro on PHP; the Rust and Go cores still ship it built in.
 
 ## Runs
 

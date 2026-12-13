@@ -33,6 +33,54 @@
             "type": "string"
           }
         },
+        "urls": {
+          "type": "object",
+          "description": "Since 1.10: a column's or entry's value as a link, by its key: an `http(s)`, `mailto:` or `tel:` address or one on this site (`/…`), in a new tab with `new_tab`. Absent when there is none.",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "url",
+              "new_tab"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^([Hh][Tt][Tt][Pp][Ss]?://|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|/(?!/))"
+              },
+              "new_tab": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "links": {
+          "type": "object",
+          "description": "Since 1.16: a column's or entry's value as a link to a record the user may view, by its key: `record` of `resource`, opened as that resource opens its own at `opens`: its `view` page, its form (`edit`) or one of its `pages.record`. Absent when there is none.",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "resource",
+              "record",
+              "opens"
+            ],
+            "properties": {
+              "resource": {
+                "type": "string"
+              },
+              "record": {
+                "type": "string"
+              },
+              "opens": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]+$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "can": {
           "anyOf": [
             {
@@ -105,6 +153,12 @@
         },
         "display": {
           "$ref": "#/$defs/RecordFields/properties/display"
+        },
+        "urls": {
+          "$ref": "#/$defs/RecordFields/properties/urls"
+        },
+        "links": {
+          "$ref": "#/$defs/RecordFields/properties/links"
         }
       },
       "additionalProperties": false
@@ -209,7 +263,7 @@
           "required": [
             "page",
             "per_page",
-            "total",
+            "filtered",
             "last_page"
           ],
           "properties": {
@@ -221,9 +275,15 @@
               "type": "integer",
               "minimum": 1
             },
+            "filtered": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The records the list matches, with its filters and search: what `last_page` counts. Since 1.14 (was `total`)."
+            },
             "total": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "description": "Every record, without the filters and search; only while some narrow the list, and only when the backend counts it. Since 1.14."
             },
             "last_page": {
               "type": "integer",

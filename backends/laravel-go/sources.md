@@ -71,6 +71,11 @@ Without `Finds` the table has no keys (`keyed: false` in its schema): a row is `
 `id`, `version` and `can`, and the frontend shows no checkboxes, no row actions and doesn't open it. Such a
 resource has no global search either.
 
+`Export: true` gives a report the queued `export` (CSV or Excel) of its table as it shows, for whoever may view
+it: the columns' labels, their text (a badge's option label) and the summaries last, for the list's filters,
+search and order. A filter the report can't do without starts on its own value with
+`.Default(models.Paid).Required()` ([Filters](./resources#filters-and-search)).
+
 `ArraySource` is for a few hundred rows. A longer list pages in its own query: implement `List` and return
 `kabinet.Rows[R]{Records: page, Total: total}`.
 
@@ -167,7 +172,7 @@ rows (`kabinet.MaxRows`) the list isn't cut: it answers 422, keyed `list`. Narro
 
 ## What a SourceResource doesn't have
 
-- Actions, presets, export and import, bulk delete: the struct has no such fields.
+- Actions other than `Export`, presets, import, bulk delete: the struct has no such fields.
 - Soft deletes, restore and a trashed filter.
 - Metrics read through the model: a metric on a `SourceResource` takes
   `.Using(func(ctx context.Context, query kabinet.ListQuery, days int) (kabinet.Object, error))` and returns its

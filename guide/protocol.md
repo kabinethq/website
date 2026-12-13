@@ -60,9 +60,8 @@ resources and pages never touch the protocol directly.
 - **The server builds the menu.** The bootstrap's `menu` is a tree in its final order, already filtered for the
   user: links (`resource`, which may add `filters`, `record` or `create`; `page`; or `url`, a path or an
   `http(s)` URL only) and groups (`items`, never empty). The client draws it as it is. `resources` and `pages`
-  list what the user may open; their `group` is the path of labels the groups follow when the server builds the
-  menu from them. An `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
-- **A table may open records its own way.** A table block's `form_mode` (`page`, `modal`, `drawer`) beats the
+  list what the user may open. An `icon` is a name in the frontend's icon registry; an unknown name shows no icon.
+- **A table may open records its own way.** A table block's `open.form` (`page`, `modal`, `drawer`) beats the
   resource's for the records it opens, their form and its "+ New": a list opening pages, a relation manager drawers.
 - **A relation manager lists a record's relation.** A table block's `relation` names a relation of the page's
   record. Its requests carry `via[resource]`, `via[record]` and `via[relation]` (the page's resource, its record's
@@ -74,9 +73,62 @@ resources and pages never touch the protocol directly.
 - **A form field may carry a hint.** `props.helper_text` (since 1.4), shown under the field.
 - **A Password holds any secret.** Since 1.5 its `props.minLength` says the shortest it takes when not 8 (0 for
   any), and `props.multiline` edits it in a textarea, line breaks kept (a PEM key).
+- **A field may take the whole width.** Since 1.6 a form field's `props.full_width` widens it past the column the
+  others share, such as a rich text editor; a client that doesn't know it shows it as wide as the rest.
+- **Buttons may show icons.** Since 1.6 an action may name an `icon` and say how its button shows (`display.show`: `icon`,
+  `label` or `both`); the bootstrap's `buttons` is the default for the panel's own buttons and the actions that don't
+  say. Absent: `both`. A button without an icon shows its label; an icon-only one keeps its label for screen readers.
+- **A filter may start set.** Since 1.6 a filter's `props.default` is the value it starts with, as the client sends it;
+  with `props.required` it can't be cleared, and the server takes `default` when the list query has no value for it
+  (a report's year).
+- **Summaries may be named.** Since 1.6 a `NumberColumn`'s `props.summary_labels` names its summaries in the
+  footer instead of the client's own name, by summary: a text, or `false` for the number alone.
+- **Filters may sit in a dropdown.** Since 1.6 a table's `ui.filters.menu` puts the toolbar's filters behind a
+  Filters button next to the search. A table's `ui.search` is false when it shows no search box, though a picker
+  may still search its list.
+- **An action may send the user to a URL.** Since 1.7 its effect may be `url`: an `http(s)` or same-site address
+  (`/…`), in a new tab with `new_tab`; a client that doesn't know it says the action's done.
+- **Rows may open by buttons only.** Since 1.7 a table's `ui.actions.column` lists which of View, Edit and Delete each
+  row shows as icons (as its `can` allows too), with its actions in one menu; a click on the row no longer opens it.
+  With `ui.actions.menu` those go in the menu too, first.
+- **A record action says where it shows.** Since 1.7 its `display.on` lists `table`, `view` and `edit` (the form of an
+  existing record); absent, `table` and `view`.
+- **A filter may be free text.** Since 1.8 a `TextFilter` sends `filter[key]=text`; the server matches it its own way
+  (by default the column equal to it), and a blank one is unset.
+- **The view page may open its own way.** Since 1.9 a resource's `open.view` (and a table block's) opens its view
+  page apart from its form: a page whose "Edit" opens a drawer over it, say. Absent, it opens as `open.form`.
+- **A record may have pages of its own.** Since 1.10 a resource's `pages.record` lists them with their trees, and `GET …/records/{id}/view?page={name}` reads the record for one (403 when the user may not open it).
+  Only an `open` effect with `page` leads there.
+- **A value may be a link.** Since 1.10 a row or a view record may carry `urls`: a column's or entry's link by its key.
+- **A table block may pick its columns.** Since 1.11 a table block's `columns` names the columns it shows, in order; a
+  relation manager without it leaves out the columns that only name the page record. A Repeater's `inline` puts a
+  row's fields on one line.
+- **A custom page may have actions.** Since 1.12 a page's schema may list `actions`, all `standalone`: they run by
+  `POST /kabinet/pages/{page}/actions/{name}` with `{ values? }`, and answer `{ effect? }` as a resource's standalone
+  action does. Never queued. The bootstrap may carry a `brand`: the header's `name` and `logo`.
+- **Plugins may be configured by the server.** Since 1.13 the bootstrap's `plugins` holds frontend plugins' options by
+  package name; each plugin says what its own mean.
+- **1.14 regroups what earlier minors added** (1.x is pre-stable): a resource's `form_mode` and `view_mode` are
+  `open: { form, view? }` (a table block's too); `record_pages` are `pages.record`, each with its `layout`; a
+  table's `searchable`, `filters_dropdown`, `actions_column`, `actions_menu` and `per_page_options` are
+  `ui: { search, filters: { menu, label, count, chips }, actions?: { column, menu }, per_page_options?, density, sticky: { header, column } }`; an action's `button`, `group`
+  and `show_on` are `display: { show?, group?, on? }`; a list's `meta.total` is `meta.filtered`, and `meta.total`
+  now counts every record while filters or a search narrow the list, when the backend counts it; the realtime
+  config's `authEndpoint` is `auth_endpoint`. A field's `readonly` (since 1.2 `editable: false`) and a menu item's
+  `group` are gone. New in 1.14: the bootstrap's `headings: bar` (cards' titles as a strip, their actions at its
+  right), a table block's `heading` (its own title, or `false` for none) and an action's `display.menu` (its button
+  in the `⋯` menu), a table block's `per_page`, a column's `toggleable` (`shown` or `hidden`: the user may hide it) and `copyable`, and an entry's `copyable`.
+- **The look is the theme's unless the backend says.** Since 1.15 a table's `ui` holds only what the backend set:
+  `density`, `sticky`, `filters` and each of its flags may be absent, and then the theme's default applies, else the
+  frontend's (`normal`, not sticky, filters in the bar, the Filters button with its label and count, chips on). The
+  bootstrap's `headings` may say `plain` too; absent, the theme's default, else `plain`.
+- **A value may open a record.** Since 1.16 a row or a view record may carry `links`: by a column's or entry's key, the
+  `{ resource, record, opens }` its value opens, only for a record the user may view. A table's `opens` says where its
+  own rows go: `view` (when absent), `edit` or one of `pages.record`.
 - **Rich text is cleaned by the server.** A RichEditor's HTML keeps only its markup, on save and when sent; see
   [Rich text](#rich-text).
-- **Flags are written only as `true`.** An optional flag that is off is simply absent.
+- **Flags are written only as `true`.** An optional flag that is off is simply absent. A table's `ui` is the
+  exception: a flag there may be `false`, to override the theme's default.
 - **Sessions, not tokens.** The panel is a same-site SPA: framework session plus CSRF
   (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header).
 
@@ -143,16 +195,16 @@ client polls in any case: a push only makes the list fresh sooner.
 ```jsonc
 // Pusher protocol (Reverb, Soketi, Pusher)
 { "transport": "pusher", "key": "app-key", "host": "ws.example.com", "port": 443, "scheme": "https",
-  "authEndpoint": "/broadcasting/auth", "channel": "private-kabinet.users.42", "event": "notification.created" }
+  "auth_endpoint": "/broadcasting/auth", "channel": "private-kabinet.users.42", "event": "notification.created" }
 
 // Centrifugo
-{ "transport": "centrifugo", "url": "wss://ws.example.com/connection/websocket", "authEndpoint": "/broadcasting/auth",
+{ "transport": "centrifugo", "url": "wss://ws.example.com/connection/websocket", "auth_endpoint": "/broadcasting/auth",
   "channel": "kabinet.users#42", "event": "notification.created" }
 ```
 
 - Channels are `kabinet.<what>.<id>`; a transport adds only what it requires: Pusher `private-` in front,
   Centrifugo `#` before the id (a user-limited channel: Centrifugo itself admits only that user).
-- `authEndpoint` (same origin, session and CSRF) answers as the transport expects: for Pusher, the private
+- `auth_endpoint` (same origin, session and CSRF) answers as the transport expects: for Pusher, the private
   channel's signature `{ auth }` for `socket_id` and `channel_name`; for Centrifugo, a connection token `{ token }`
   (a JWT whose `sub` is the user's key).
 - An event carries one notification. Pusher sends it as the event's data; Centrifugo has no event names, so the
@@ -160,9 +212,11 @@ client polls in any case: a push only makes the list fresh sooner.
 
 ## Versions
 
-The protocol has a `major.minor` version; the current one, and the first, is **1.0**. A minor version only adds,
-so a server serves every minor of its major. The schema files above describe 1.0 (`/protocol/1/` holds the
-latest minor of major 1).
+The protocol has a `major.minor` version. `/protocol/1/` holds the latest minor of major 1.
+
+**1.x is the pre-stable line:** while it lasts, a minor version may rename, move or drop fields, not only add
+them. Keep the backend and the frontend on the same minor and read the release notes before updating. Protocol 2.0
+will be the first stable version; from then on a minor only adds, so a server serves every minor of its major.
 
 - The client sends `X-Kabinet-Protocol: <major>.<minor>` with every request. `GET /kabinet/bootstrap` answers with
   `protocol: "1.0"`, so a newer client learns what the server lacks.

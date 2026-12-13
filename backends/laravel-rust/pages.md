@@ -58,6 +58,7 @@ A table block takes options:
 | --- | --- |
 | `.filter("status", "draft")` | a fixed filter the user neither sees nor changes; rows still go through the resource's scope |
 | `.with_actions(vec!["reprice"])` | offers only these actions; without it, all of them |
+| `.column_keys(["name", "price"])` | shows only these columns of the resource's table, in this order; an unknown key fails the startup check |
 | `.id("categories")` | a name other blocks of the page refer to |
 | `.master("categories", "category_id")` | a detail table: the row selected in `categories` fills its `category_id` filter |
 

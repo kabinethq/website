@@ -15,7 +15,7 @@
         "form",
         "table",
         "actions",
-        "form_mode",
+        "open",
         "pages"
       ],
       "properties": {
@@ -52,9 +52,6 @@
             "$ref": "#/$defs/Action"
           }
         },
-        "form_mode": {
-          "$ref": "#/$defs/FormMode"
-        },
         "infolist": {
           "type": "array",
           "items": {
@@ -67,6 +64,9 @@
         "audit": {
           "description": "34: the resource is audited — `GET …/records/{id}/audit` gives a record's history. Written only when true.",
           "const": true
+        },
+        "open": {
+          "$ref": "#/$defs/Open"
         }
       },
       "additionalProperties": false,
@@ -119,7 +119,7 @@
       "required": [
         "columns",
         "filters",
-        "searchable",
+        "ui",
         "per_page"
       ],
       "properties": {
@@ -135,28 +135,19 @@
             "$ref": "fields.schema.json#/$defs/Filter"
           }
         },
-        "searchable": {
-          "type": "boolean"
-        },
         "per_page": {
           "type": "integer",
           "minimum": 1
-        },
-        "per_page_options": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100
-          },
-          "description": "Page sizes the list offers; includes `per_page`. Only for the UI: the server's `per_page` rules are unchanged."
         },
         "default_sort": {
           "type": "string",
           "pattern": "^-?[A-Za-z0-9_.]+$",
           "description": "The order the server lists in when the query has no `sort`, in `sort` notation (`-id`: by `id`, descending). The UI shows it as the current sort. Since 1.3."
+        },
+        "opens": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$",
+          "description": "Where a click on a row goes, or on its key when rows open by buttons (`ui.actions`): `view`, the form (`edit`) or one of `pages.record`. Absent: `view`. Without an infolist `view` is the form, and who may not update the record gets `view` for `edit`. Since 1.16."
         },
         "key_column": {
           "type": "string",
@@ -174,6 +165,9 @@
         "paginated": {
           "const": false,
           "description": "One list of every row, no pages: `meta` is page 1 of 1, and the client shows no pager. Written only when false."
+        },
+        "ui": {
+          "$ref": "#/$defs/TableUi"
         }
       },
       "additionalProperties": false
@@ -202,16 +196,17 @@
             "standalone"
           ]
         },
-        "group": {
-          "type": "string",
-          "minLength": 1
-        },
         "confirm": {
           "type": "string",
           "minLength": 1
         },
         "destructive": {
           "const": true
+        },
+        "icon": {
+          "description": "An icon's name in the frontend's registry (Lucide's names for the built-in set), shown on its button. An unknown name shows no icon. Since 1.6.",
+          "type": "string",
+          "minLength": 1
         },
         "queued": {
           "const": true
@@ -222,6 +217,40 @@
           "items": {
             "$ref": "fields.schema.json#/$defs/FormField"
           }
+        },
+        "display": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Where and how its button shows. Absent: the place's defaults. Since 1.14 (was `button`, `group`, `show_on`).",
+          "properties": {
+            "show": {
+              "description": "How its button shows: `icon`, `label` or `both`; absent, the panel's `buttons`. Without an icon it shows its label.",
+              "$ref": "common.schema.json#/$defs/ButtonShow"
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The UI shows the actions of one group together, in a dropdown with this label."
+            },
+            "menu": {
+              "const": true,
+              "description": "Its button goes in the `⋯` menu where it shows (a card's header, a bulk bar), not out on its own."
+            },
+            "on": {
+              "description": "Where a record action's button shows: a table's rows, the view page, the edit form. Absent: `table` and `view`. An `actions` block shows what it names wherever it is.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "table",
+                  "view",
+                  "edit"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -256,6 +285,145 @@
         },
         "view": {
           "$ref": "page.schema.json#/$defs/Layout"
+        },
+        "record": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Since 1.14 (was `record_pages`): the record's pages besides view and edit, at `/resources/{r}/{id}/{name}`. An `open` effect with `page` goes there; nothing else links to them.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "label",
+              "layout"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]+$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "layout": {
+                "$ref": "page.schema.json#/$defs/Layout"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Open": {
+      "title": "Open",
+      "description": "How a record opens: `form` the create and edit form, `view` the view page (absent: as `form`). Since 1.14 (was `form_mode`, `view_mode`).",
+      "type": "object",
+      "required": [
+        "form"
+      ],
+      "properties": {
+        "form": {
+          "$ref": "#/$defs/FormMode"
+        },
+        "view": {
+          "$ref": "#/$defs/FormMode"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TableUi": {
+      "title": "TableUi",
+      "description": "How the table looks. Only `search` is always there; a look the backend leaves out is the theme's or the frontend's default (`density` normal, `sticky` off, `filters` in the bar, the Filters button with its label and count, chips on). Since 1.14 (was `searchable`, `filters_dropdown`, `actions_column`, `actions_menu`, `per_page_options`); since 1.15 the look's fields are optional.",
+      "type": "object",
+      "required": [
+        "search"
+      ],
+      "properties": {
+        "search": {
+          "type": "boolean",
+          "description": "The table has a search box."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {
+            "menu": {
+              "type": "boolean",
+              "description": "The toolbar's filters sit in a dropdown behind a Filters button, next to the search, instead of in the bar."
+            },
+            "label": {
+              "type": "boolean",
+              "description": "The Filters button shows its label; with neither this nor `count`, its icon alone."
+            },
+            "count": {
+              "type": "boolean",
+              "description": "The Filters button shows how many filters are set."
+            },
+            "chips": {
+              "type": "boolean",
+              "description": "The filters set show as removable chips under the toolbar."
+            }
+          },
+          "additionalProperties": false
+        },
+        "actions": {
+          "type": "object",
+          "description": "Rows open only by their buttons, not a click. Absent: a click opens the row.",
+          "required": [
+            "column",
+            "menu"
+          ],
+          "properties": {
+            "column": {
+              "description": "Each row has these of View, Edit and Delete as icons (as its `can` allows too), and its actions in one menu.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "view",
+                  "edit",
+                  "delete"
+                ]
+              }
+            },
+            "menu": {
+              "type": "boolean",
+              "description": "View, Edit and Delete go in the row's menu, above its actions, instead of showing as icons."
+            }
+          },
+          "additionalProperties": false
+        },
+        "per_page_options": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "description": "Page sizes the list offers; includes `per_page`. Only for the UI: the server's `per_page` rules are unchanged. Absent on a table without pages."
+        },
+        "density": {
+          "enum": [
+            "normal",
+            "compact"
+          ],
+          "description": "How tall its rows are, until the user picks in the table's settings."
+        },
+        "sticky": {
+          "type": "object",
+          "properties": {
+            "header": {
+              "type": "boolean",
+              "description": "The header row stays on screen as the rows scroll."
+            },
+            "column": {
+              "type": "boolean",
+              "description": "The first column stays on screen as the table scrolls sideways."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

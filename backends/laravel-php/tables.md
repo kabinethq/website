@@ -44,15 +44,38 @@ public function table(): Table
 | `columns(array $columns)` | adds columns, in display order; call it again to add more |
 | `filters(array $filters)` | adds filters, in display order |
 | `defaultSort(string $column, string $direction = 'asc')` | the order when the client asks for none; see [Sorting](#sorting) |
-| `perPage(int $perPage)` | the page size when the client asks for none: 1 to 100, default `10` |
+| `perPage(int $perPage)` | the page size when the client asks for none: 1 to 100; without it, `kabinet.tables.per_page` (`10`) |
 | `perPageOptions(array $sizes)` | the page sizes the UI offers; must include `perPage` |
 | `refresh(int $seconds)` | the client reloads the page it shows every N seconds while it is on screen |
 | `paginated(false)` | every row on one page, no pager; at most 1000 rows ([Without pages](./sources#without-pages)) |
+| `countTotal(false)` | while filters or a search narrow the list, it doesn't also count every record (`34 of 340 rows`): one query less on a large table |
+| `searchable(false)` | no search box though columns are searchable, and no global search hits; selects that look its records up still search |
+| `filtersDropdown(bool $dropdown = true)` | the filters behind a Filters button next to the search, as Nova shows them; without it, as `kabinet.tables.filters.menu` says |
+| `filterDisplay(?bool $label, ?bool $count, ?bool $chips)` | the Filters button's label and count badge, and the row of set filters; those not given as `kabinet.tables.filters` says |
+| `density(string $density)` | `normal` or `compact` rows; without it, as `kabinet.tables.density` says |
+| `sticky(bool $header = true, bool $column = false)` | the header row, and the first column, stay in view while the table scrolls |
+| `actionsColumn(bool\|array $buttons = true)` | rows open by buttons, not a click: View, Edit and Delete as icons, or those named (`['view', 'edit']`), as the user may; the row's actions in one menu; `menu: true` puts View, Edit and Delete in it too. `false`: a click anywhere on the row opens it. Without it, as `kabinet.tables.actions` says: all three |
+| `opens(string $page)` | where a row's key links: `view` (the default; without an infolist, the form), `edit`, or the name of a record page; see [Where a row opens](#where-a-row-opens) |
 
 `perPageOptions` takes distinct sizes from 1 to 100, and must contain the table's `perPage`; otherwise the
 panel fails at boot. The options only shape the UI: the client may still ask for any `per_page` up to 100.
 
 `refresh` takes at least 2 seconds; a smaller value throws when the table is built.
+
+### Where a row opens
+
+A row opens by its buttons, and by its key, which is a link: the `#` column, or your own column of the model's key.
+The key goes to the view page, or to the form when the resource has no infolist. `opens` picks another place:
+
+```php
+Table::make()->opens('edit')     // the form; who may not edit the record gets its view page
+Table::make()->opens('finance')  // the record page `finance` (`recordPages`); who may not open it gets a 403
+```
+
+Like any link, Ctrl, Cmd or a middle click opens it in a new tab. The View and Edit buttons stay as they are. A page
+the resource doesn't have fails the panel's boot.
+
+With `actionsColumn(false)` there are no such buttons: a click anywhere on the row opens it, at the same place.
 
 ## Columns
 
@@ -64,11 +87,15 @@ dot (`category.name`, see [Relation columns](#relation-columns)). These methods 
 | `label(string $label)` | the column's heading |
 | `sortable(?Closure $sortBy = null)` | users may sort by it; see [Sorting](#sorting) |
 | `width(string $width)` | a CSS length such as `8rem`, `120px`, `20%` or `12ch`; columns without one share the rest |
+| `copyable()` | a button next to the value copies it as shown |
+| `toggleable(bool $hidden = false)` | the user may hide the column in the table's settings (⚙), or with `hidden: true` show it |
 | `filter(string $key)` | shows filter `key` in the column's header instead of the filter bar |
 | `edit(string $key)` | users may change form field `key` from the cell; see [Inline edit](#inline-edit) |
 | `visible(Closure $visible)` | who sees the column; see [Who sees what](#who-sees-what) |
 | `display(Closure $display)` | the server's text for the value; see [Display](./resources#display) |
 | `computed(Closure $value)` | a value worked out per record; see [Computed columns](./resources#computed-columns) |
+| `url(Closure $url, bool $newTab = true)` | the value as a link: `fn (Model $record) => ?string`, an `http(s)`, `mailto:`, `tel:` or same-site (`/…`) address, `null` for none; in a new tab unless `newTab: false` |
+| `link(string\|false\|null $resource, ?Closure $record, ?string $opens)` | which record the value links to, or `false` for none; a related record's text links to it by itself; see [Links to records](#links-to-records) |
 | `component(string $name, array $props = [])` | renders the cell with your own frontend component; see [Your own component](./resources#your-own-component) |
 
 ::: tip
@@ -77,6 +104,29 @@ Without `label()` a column is labelled from its key: `unit_price` becomes "Unit 
 
 `filter('status')` and `edit('status')` name a filter of the table and a field of the form. A name that
 doesn't exist fails the panel's boot.
+
+### Links to records
+
+A `TextColumn` of a related record (`client.email`, or `warehouse_code` with `to()`) links to that record by itself,
+when a resource of its model is registered and the user may see the record there: the resource's policy answers
+`viewAny` and `view`. Otherwise it is plain text. It opens as that resource opens its own records: the view page,
+else the form, as a page, drawer or modal. `link` changes that:
+
+```php
+TextColumn::make('client.email'),                                                 // links by itself
+TextColumn::make('client.email')->link(false),                                    // plain text
+TextColumn::make('client.email')->link(ClientResource::class, opens: 'edit'),     // the form, or a record page's name
+BadgeColumn::make('client.status')->link(ClientResource::class),                  // any other column type
+TextColumn::make('buyer')->computed(fn (Order $order) => $order->client?->email)  // no relation: say which record
+    ->link(ClientResource::class, fn (Order $order) => $order->client),
+```
+
+With several resources over one model the link goes to the first one registered; name another with `link`. A column
+with a `url` keeps its own address. Who may not `update` the record gets its view page instead of the form, and a
+record page links only for those its `authorize` allows.
+
+A related record comes with the list's own eager load, so links add no queries. What a `record` closure reads is
+yours to load, in the table's `query`.
 
 ### TextColumn
 
@@ -102,7 +152,7 @@ NumberColumn::make('price')->label('Price')->sortable()
 
 | Method | Effect |
 | --- | --- |
-| `summarize(Summary $summary)` | shows `Summary::Sum` or `Summary::Avg` under the column; call once per summary; see [Summaries](#summaries) |
+| `summarize(Summary $summary, string\|false\|null $label = null)` | shows `Summary::Sum` or `Summary::Avg` under the column, named `label` (`false`: the number alone); call once per summary; see [Summaries](#summaries) |
 
 ### DateColumn
 
@@ -187,7 +237,17 @@ you pass a `query`, the database column it compares. These methods work on every
 | `label(string $label)` | the filter's label |
 | `dependsOn(array $keys)` | other filters whose values narrow this one's options, by key or as key => related column |
 | `query(Closure $query)` | narrows with your own query instead of `where key …` |
+| `default(mixed $value)` | the value it starts with: an option, `true`, a range's `['min' => 5]`; a closure is asked on every request |
+| `required()` | it can't be cleared: without a value the list takes `default`, which it then needs |
 | `visible(Closure $visible)` | who may see and use the filter |
+
+Each table's settings (⚙ next to the search) let the user hide or show its `toggleable` columns, pick its density
+and rows per page, and drag a header's edge to move the border between two columns; Reset goes back to the
+server's. The browser keeps them per page without the record's id, as "Remember filters" does.
+
+The Filters menu (`kabinet.tables.filters.menu`) lists every filter, those a column's header shows too, in the
+order of `filters()`. Its "Remember filters" keeps the table's filters, search and sort in the browser, per page
+without the record's id (`/resources/clients/:id/edit`); a link that carries its own filters wins.
 
 `query` gets the query builder and the value after the filter has parsed and checked it: a `bool`, an
 option's value, or a range `['min' => ?int, 'max' => ?int]`. The core runs it inside a parenthesised group
@@ -201,6 +261,13 @@ BooleanFilter::make('on_sale')->label('On sale')
 ```
 
 A filter keyed like a computed column must have a `query`; without one the panel fails at boot.
+
+A report is empty without its year: `default` starts it on the current one, and `required` keeps it set. The
+server takes `default` too, so a link or an export without the filter shows the same rows.
+
+```php
+SelectFilter::make('year')->options(['2025' => '2025', '2026' => '2026'])->default(fn () => date('Y'))->required(),
+```
 
 ### SelectFilter
 
@@ -283,12 +350,23 @@ DateRangeFilter::make('shipped_at')->label('Shipped at')->time(),
 
 The request sends `filter[placed_on][from]=2026-12-01&filter[placed_on][before]=2026-12-08`: `from` is
 inclusive and `before` exclusive, so that is the first week of December. Either end may be left out. The
-user picks days, inclusive on both ends; the frontend sends the day after the last one as `before`.
+user picks days, inclusive on both ends; the frontend sends the day after the last one as `before`. Below the
+days it offers Today, Yesterday, Last 7 days, This month and Last month, in the user's calendar.
 
 The ends are days (`YYYY-MM-DD`), or with `time()` moments in UTC (`2026-11-30T22:00:00Z`): the frontend sends
 the moment each picked day begins in the user's time zone. Days on a date-time column without `time()` are
 the app's time zone's days. `timezone('Europe/Kyiv')` picks the days in that zone instead, over the panel's
 [`kabinet.timezone`](./#time-zone); it implies `time()`.
+
+### TextFilter
+
+A text field. By default the column must equal the text; `query()` matches it the app's own way, such as a
+phone number normalized and looked up exactly. The value arrives trimmed; a blank field filters nothing.
+
+```php
+TextFilter::make('phone')->label('Phone')
+    ->query(fn (Builder $clients, string $phone) => $clients->whereHas('phones', fn (Builder $phones) => $phones->where('phone', Phone::e164($phone)))),
+```
 
 ### TrashedFilter
 
@@ -313,6 +391,31 @@ A term that is exactly a record's key, such as `42` or a lowercase UUID, also fi
 A table without a `searchable()` column has no search box, and a `search` request to it is a `422`.
 
 Search runs inside the user's scope and next to the filters: it narrows what the filters already selected.
+
+### Your own search
+
+`search()` replaces the column search with the app's query, such as an exact lookup on an indexed column picked
+by what the term looks like. The table is then searchable without `searchable()` columns. The query runs in a
+group of its own, so its `orWhere` doesn't escape the filters.
+
+```php
+Table::make()->search(fn (Builder $clients, string $term) => match (true) {
+    str_contains($term, '@') => $clients->where('email', $term),
+    ctype_digit($term) => $clients->whereKey($term)->orWhereHas('companies', fn (Builder $c) => $c->where('code', $term)),
+    default => $clients->whereHas('phones', fn (Builder $p) => $p->where('phone', Phone::e164($term))),
+})
+```
+
+### Changing the list's query
+
+`query()` changes the list's query after its search and filters, given the filter values as the client sends
+them (defaults filled in). A computed column then reads what it eager loaded, narrowed by a filter, without N+1.
+
+```php
+Table::make()
+    ->columns([TextColumn::make('manager')->computed(fn (Client $client) => $client->management?->manager?->name)])
+    ->query(fn (Builder $clients, array $filters) => $clients->with(['management' => fn ($m) => $m->where('project_id', $filters['project'] ?? null)]))
+```
 
 ### Global search
 
@@ -398,6 +501,9 @@ A `NumberColumn` can show a sum and an average under the table.
 NumberColumn::make('price')->label('Price')->summarize(Summary::Sum)->summarize(Summary::Avg),
 ```
 
+A summary is named by the client (`Sum 33 695`); `summarize(Summary::Sum, 'Total')` names it, and
+`summarize(Summary::Sum, false)` shows the number alone.
+
 | Summary | Result |
 | --- | --- |
 | `Summary::Sum` | the total; keeps the column's type (an integer for an integer column) |
@@ -479,7 +585,7 @@ like any other filter. What a user may see is the policy's `scope`.
 :::
 
 `formMode` beats the resource's `FORM_MODE` for the records this table opens, their edit form and its
-**+ New**. A list can open records as pages while a relation table on a customer's page opens them in a
+**+ New**; `viewMode`, only their view page (`VIEW_MODE`). A list can open records as pages while a relation table on a customer's page opens them in a
 drawer:
 
 ```php

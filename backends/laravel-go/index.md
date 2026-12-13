@@ -112,6 +112,19 @@ whether users may switch it. `WithThemeName("slate", true)` sets the visual them
 plugin's name (the panel's default unless set), and whether users may pick among the themes the frontend has;
 their choice stays on their device. Without the picker, that name is the only theme.
 
+`WithButtons(kabinet.ButtonIcon)` shows the panel's buttons as icons alone (the label becomes the
+tooltip); `kabinet.ButtonLabel` shows text only, and without it they show both. An action may say its own with
+`Button` (see [Actions](./actions)). A button without an icon shows its label. The bootstrap carries it as
+`buttons`, only when set.
+
+`WithFiltersDropdown(true)` puts every table's filters behind a Filters button instead of above the list, unless a
+table says its own (`Table.FiltersDropdown`, see [Resources](./resources#table)).
+
+`WithActionsColumn()` shows View, Edit and Delete buttons on each row, next to its actions, so a click on the
+row opens nothing; `WithActionsColumn(kabinet.RowEdit, kabinet.RowDelete)` only those. A table may say its own
+(`Table.ActionsColumn`, `Table.NoActionsColumn`). `WithActionsMenu(true)` puts those buttons in the row's ⋯ menu,
+above its actions, instead of icons; a table with its own column says its own (`Table.ActionsMenu`).
+
 `WithTimezone("Europe/Kyiv")` shows and takes every moment in that IANA zone, for every user; without it, each user
 sees moments in their own zone. A field, column, entry or filter may name its own (see
 [Resources](./resources#dates)). The bootstrap carries it as `timezone`, only when set; a name that isn't an IANA
@@ -174,14 +187,14 @@ The panel's files come from `public/vendor/kabinet`, which `kabinet:install` dow
 with `CDN: true`, from cdn.jsdelivr.net. The framework serves the public directory, before the panel's pages.
 `Version` picks the `@kabinet/vue` release: exact (`"0.2.1"`) or a range (`"^0.2.1"`). By default it is the range
 this module speaks with (`kabinet.FrontendVersion`). The CDN serves a range's newest release; `kabinet:install`
-downloads it, and running it again after a new release fetches that one:
+downloads it, and running it again after a new release fetches that one, and updates the installed plugins (below):
 
 ```sh
 go run . kabinet:install --frontend
 ```
 
-The Go core has no config or provider to write, so `kabinet:install` only downloads; `--frontend` is accepted as
-in the PHP core, for a deploy step that runs either.
+The Go core has no config or provider to write, so `kabinet:install` only does those two: `--frontend` only
+downloads the panel and `--plugins` only updates the plugins, as in the PHP core, for example in a deploy step.
 
 `Plugins` adds runtime plugins (`[]string{"/plugins/tabs/"}`: folders with a `plugin.json`); they need no rebuild
 either.
@@ -190,6 +203,7 @@ either.
 
 ```sh
 go run . kabinet:plugin install @kabinet/tinymce        # the newest release; @kabinet/tinymce@^0.1 for a range
+go run . kabinet:plugin update                          # each to the newest release in its range
 go run . kabinet:plugin list
 go run . kabinet:plugin remove @kabinet/tinymce
 ```
@@ -198,7 +212,9 @@ It puts the plugin in `public/vendor/kabinet-plugins`, checked against the regis
 without being listed in `Plugins`. A plugin with a backend part names its Go module in its `package.json`
 (`"kabinet": {"go": "example.com/plugin@v0.1.0"}`), and `install` runs `go get` for it unless the app's build has
 that module already, even as a dependency of another one. Import and register it, then rebuild the app: Go code
-takes effect only in a new build. `remove` leaves the backend part to you. `WithRegistry(url, token)` is asked
+takes effect only in a new build. `update` keeps each plugin in the range it was installed with (`^` its release
+when none was given), so a new minor of a 0.x plugin waits for an `install` that names it. `remove` leaves the
+backend part to you. `WithRegistry(url, token)` is asked
 first, then npmjs.org: a private registry needs to hold only the packages that are not public, and the token is
 never sent to npmjs.org.
 

@@ -277,6 +277,8 @@ The panel's styles are in CSS `@layer`, so your own CSS wins without `!important
 - **Tokens:** colors, radius and spacing come from `--panel-*` custom properties (`--panel-accent`,
   `--panel-bg`, `--panel-surface`, `--panel-radius`, `--panel-gap`, …). Each color is
   `light-dark(light, dark)`: the device picks, unless `data-theme="light"` or `"dark"` on `<html>` fixes one.
+  With the bootstrap's `headings: bar` (`data-headings="bar"` on `<html>`), a card's title is a strip in
+  `--panel-heading-bg` / `--panel-heading-text` (the accent by default).
 - **Light and dark:** the backend names the starting look and whether users may switch it (bootstrap `theme`); the
   switcher in the header cycles device → light → dark and keeps the choice in the browser.
 - **Themes:** a whole other look, loaded at runtime and picked in the user's menu: see [Themes](#themes).
@@ -284,6 +286,10 @@ The panel's styles are in CSS `@layer`, so your own CSS wins without `!important
   (`invalid`, …), so selectors do not depend on markup.
 - **Badges by value:** a badge carries its value (`data-value`), so an app colours its own choices:
   `[data-part='badge'][data-value='paid'] { background: … }`.
+- **One resource or screen:** a page (and a form's dialog or drawer) carries `data-resource` and `data-view`
+  (`index`, `view`, `edit`, `create`, `page`), a custom or record page its `data-page`; a table's card carries
+  `data-resource` and, when the block is named, `data-block`:
+  `.panel-page[data-resource='users'][data-view='edit'] { … }`, `[data-part='table'][data-block='logins'] { … }`.
 - **Unsaved changes:** a changed field carries `data-changed` (a dot by its label and a `--panel-changed` border).
   Leaving a form with unsaved changes asks first: a link, closing its dialog, Back, closing the tab.
 
@@ -329,11 +335,11 @@ meaning; a theme may rely on them. Anything else in the markup may change in a m
 - Classes: `panel-layout`, `-header`, `-nav`, `-main`, `-page`, `-card`, `-table`, `-infolist`, `-metric`, `-progress`,
   `-form`, `-field`, `-fieldset`, `-toggle`, `-checkbox-list`, `-repeater`, `-range`, `-file`, `-button`, `-actions`,
   `-toolbar`, `-pager`, `-chips`, `-notice`, `-toast`, `-select`, `-combobox`, `-checkbox`, `-switch`, `-popup`,
-  `-cell-popover`, `-filter-popover`, `-dialog`, `-overlay`, `-tabs`, `-search`, `-notifications`,
+  `-cell-popover`, `-filter-popover`, `-filters-menu`, `-dialog`, `-overlay`, `-tabs`, `-search`, `-notifications`,
   `-notification-list`, `-login`, `-outdated`.
 - `data-part`: `account`, `add`, `avatar`, `badge`, `bar`, `bell`, `bulk`, `buttons`, `cell-edit`, `change`, `changes`,
   `check`, `chip`, `control`, `count`, `days`, `description`, `dismiss`, `divider`, `dropzone`, `empty`, `entry`,
-  `error`, `file`, `filter-trigger`, `filters`, `filters-toggle`, `form`, `from`, `grid`, `group`, `group-label`,
+  `error`, `file`, `filter-trigger`, `filters`, `filters-menu`, `filters-toggle`, `form`, `from`, `grid`, `group`, `group-label`,
   `header`, `helper`, `hint`, `history`, `icon`, `item`, `label`, `lines`, `link`, `list`, `loading`, `menu-label`, `name`,
   `nav-toggle`, `note`, `option`, `options`, `progress`, `remove`, `results`, `row`, `row-actions`, `rows`, `scroll`,
   `search-trigger`, `section`, `slices`, `sort`, `sort-icon`, `summary`, `tab`, `table`, `theme`, `themes`, `thumb`,
@@ -342,7 +348,7 @@ meaning; a theme may rely on them. Anything else in the markup may change in a m
   `saved`, `selected`, `trashed`, `unread`, `warning`; Reka's `data-highlighted`, `data-disabled`, `data-placeholder`.
 - Other attributes: `data-variant` (`ghost`, `danger`, `alert`, `modal`, `drawer`, `palette`), `data-kind` (the
   schema component, `NumberColumn`), `data-value` (a badge's value), `data-changed`, `data-status`, `data-direction`,
-  `data-align`, `data-nav`, `data-zone`, `data-theme` and `data-kabinet-theme` on `<html>`; ARIA state
+  `data-align`, `data-nav`, `data-resource` (a table's resource), `data-zone`, `data-theme` and `data-kabinet-theme` on `<html>`; ARIA state
   (`aria-selected`, `aria-sort`, `aria-invalid`, `aria-expanded`).
 
 ## Layout
@@ -352,8 +358,8 @@ meaning; a theme may rely on them. Anything else in the markup may change in a m
   The search opens as a palette over the page, also with Ctrl/⌘ K; ↑ ↓ move, Enter opens the record.
 - **Tables:** a resource's own index keeps its list state in the URL (`?page&per_page&sort&search&filter[…]`),
   so a reload, a shared link and Back keep it; other tables on a page keep theirs in memory. A row's record actions
-  are those the server lists in `can.actions`; Enter on a focused row opens it, the way the table's `form_mode`
-  says, else its resource's (a modal or drawer keeps that mode in the URL, `&as=drawer`).
+  are those the server lists in `can.actions`; a row opens by its buttons and its key's link (without an actions
+  column, by a click or Enter on it), the way the table's `open` says, else its resource's (a modal or drawer keeps that mode in the URL, `&as=drawer`).
 - **Cell edit:** a column with `edit` shows a pencil in its cells (on hover or focus; always on a touch screen) for
   a user who may update the record and change the field. It opens a popup with the field and the fields that depend
   on it, as the record is now: a new status shows its required reason, a new category clears its supplier. Enter
@@ -418,13 +424,16 @@ createKabinet({ plugins: await loadPlugins('/plugins/plugins.json') }).mount('#a
   list itself, relative to the page. Each folder has the plugin's build and its
   `plugin.json`: `{ name, vue, module: { file, integrity }, styles: [{ file, integrity }] }`.
 - A language pack has only `messages`: `{ name, messages: { uk: { file, integrity } } }`, plain JSON.
-- Without `module` it is a [theme](#themes): `{ name, label, styles: [{ file, integrity }] }`. No code, so no `vue`
+- Without `module` it is a [theme](#themes): `{ name, label, styles: [{ file, integrity }], defaults? }`. `defaults` is
+  the look it prefers where the backend says nothing: `{ "headings": "bar", "tables": { "density": "compact",
+  "sticky": { "header": true }, "filters": { "menu": true } } }`; what the backend sends wins. No code, so no `vue`
   check; its styles are not loaded with the plugin but when the theme is shown, each checked against its
   `integrity`.
 - The module's default export is the plugin. It imports `vue`, `@kabinet/vue` and `@kabinet/api` by name and gets
   the panel's own copies (an import map); its build leaves them external.
-- `vue` is the exact Vue version it was built for: compiled Vapor templates use Vue's internals, so another version
-  is refused.
+- `vue` is the Vue version it was built for: compiled Vapor templates use Vue's internals. On a prerelease (`3.6.0-rc.19`)
+  only that exact version loads it; on a stable Vue any patch of the same minor does (`3.6.0` loads on `3.6.4`, not
+  on `3.7.0`).
 - A plugin that fails to load (a wrong version, a file that doesn't match its `integrity`) is left out with an error
   in the console; the panel works without it.
 - Needs a browser that takes several import maps: Chrome 133+, Safari 18.4+.

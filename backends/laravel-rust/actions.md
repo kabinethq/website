@@ -21,6 +21,8 @@ fn actions() -> Vec<Action<Self>> {
             .label("Discard draft")
             .group("More")
             .destructive()
+            .icon("trash-2")
+            .button(ButtonShow::Icon)
             .confirm("Discard this draft?")
             .authorize(User::is_editor),
     ]
@@ -31,6 +33,11 @@ async fn deactivate(_: User, mut product: Product, _: NoValues) -> laravel::Resu
     Ok(())
 }
 ```
+
+`.icon("send")` puts an icon on the button: a name the frontend's icons have (Lucide's). `.button(…)` says how
+the button shows, `ButtonShow::Icon`, `Label` or `Both`; the panel's [`buttons`](./index#buttons) by default.
+`.show_on([Place::Table, Place::Edit])` says where a record action shows: a table's rows, the view page, the edit
+form; without it, table and view.
 
 | Kind | Handler gets | Runs on |
 | --- | --- | --- |
@@ -79,6 +86,17 @@ each record on its own. A record that is refused or fails doesn't stop the other
 
 ```json
 { "total": 3, "succeeded": 2, "failed": 1, "failures": [{ "id": "7", "reason": "forbidden" }] }
+```
+
+To run once on all the selected records, such as one export of the selection, use `Action::bulk_together`.
+The handler gets the records as a `Vec`. Each is still found and authorized as for a bulk action; one that
+isn't is left out and counted as failed. The handler runs in one transaction, so if it fails, every record
+fails. A together action can't be queued: for a list too long for one request, use a standalone action.
+
+```rust
+Action::bulk_together("print_labels", print_labels),
+
+async fn print_labels(_: User, products: Vec<Product>, _: NoValues) -> laravel::Result<()> { /* … */ }
 ```
 
 ::: tip
@@ -174,7 +192,9 @@ async fn replicate(_: User, product: Product, values: Replicate) -> laravel::Res
 | --- | --- |
 | `Effect::message("Restocked 3 products.")` | shows a message |
 | `Effect::open::<ProductResource>(&copy)` | opens the record: its view page, or else its form |
+| `Effect::open_page::<ClientResource>(&client, "finance")` | opens the record's [record page](./resources#record-pages) |
 | `Effect::modal("Stock", "KeyValue", json!({ "items": … }))` | opens a dialog with a frontend component |
+| `Effect::url("/previews/7")`, `Effect::url_in_new_tab("https://…")` | goes to an http(s) address or a same-site path, here or in a new tab |
 | `Effect::event("prices.announced", json!({ "count": 3 }))` | sends an event to your custom components; the standard UI ignores it |
 | `File::new("label.txt", bytes)` | stores the file for the user and starts a download |
 

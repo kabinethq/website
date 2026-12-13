@@ -168,8 +168,9 @@ served, and the log says so.
 
 `version` picks the `@kabinet/vue` release: exact (`'0.2.1'`) or a range (`'^0.2.1'`). By default it is the range
 this package speaks with. The CDN serves a range's newest release; `kabinet:install` downloads it, and running it
-again after a new release fetches that one. `kabinet:install --frontend` only downloads, writing no config or
-provider: for an app that builds its panel its own way, and for a deploy step.
+again after a new release fetches that one, and updates the installed plugins (below). `kabinet:install --frontend`
+only downloads the panel and `--plugins` only updates the plugins (`--frontend --plugins` does both), writing no
+config or provider: for an app that builds its panel its own way, and for a deploy step.
 
 `plugins` adds runtime plugins (`['/plugins/tabs/']`: folders with a `plugin.json`); they need no rebuild either.
 
@@ -177,6 +178,7 @@ provider: for an app that builds its panel its own way, and for a deploy step.
 
 ```sh
 php artisan kabinet:plugin install @kabinet/tinymce        # the newest release; @kabinet/tinymce@^0.1 for a range
+php artisan kabinet:plugin update                          # each to the newest release in its range
 php artisan kabinet:plugin list
 php artisan kabinet:plugin remove @kabinet/tinymce
 ```
@@ -184,8 +186,16 @@ php artisan kabinet:plugin remove @kabinet/tinymce
 It puts the plugin in `public/vendor/kabinet-plugins`, checked against the registry's hash, and the panel loads it
 without being listed in `plugins`. A plugin with a backend part names it in its `package.json`
 (`"kabinet": {"composer": "vendor/package"}`), and `install` requires that package unless the app has it already.
-`remove` leaves the backend part to you. `registry` (`url`, `token`; `KABINET_REGISTRY`, `KABINET_REGISTRY_TOKEN`)
+`update` keeps each plugin in the range it was installed with (`^` its release when none was given), so a new minor
+of a 0.x plugin waits for an `install` that names it. `remove` leaves the backend part to you. `registry` (`url`, `token`; `KABINET_REGISTRY`, `KABINET_REGISTRY_TOKEN`)
 is asked first, then npmjs.org: a private registry needs to hold only the packages that are not public.
+
+A plugin's options go in `plugin_options`, by package name; each plugin's docs say which it has:
+
+```php
+// config/kabinet.php
+return ['plugin_options' => ['@kabinethq/tabs' => ['new' => 'start']]];
+```
 
 ### Theme
 
@@ -205,6 +215,71 @@ the frontend has, and their choice stays on their device. Without `picker`, `nam
 // config/kabinet.php
 return ['theme' => ['default' => 'system', 'name' => 'slate', 'picker' => true]];
 ```
+
+### Brand
+
+The header shows the app's name (`app.name`). Set `kabinet.brand` for another name, or a logo in its place:
+
+```php
+// config/kabinet.php
+return ['brand' => ['name' => 'Acme', 'logo' => '/img/logo.svg']];
+```
+
+### Buttons
+
+Buttons show an icon and their label. Set `kabinet.buttons` to `label` for text only, or `icon` for icons alone
+(the label becomes the tooltip); an action may say its own with `button()`. A button without an icon shows its label.
+
+```php
+// config/kabinet.php
+return ['buttons' => 'icon'];
+```
+
+### Headings
+
+A table's title sits above its toolbar, with its actions (+ New, standalone actions) at its right; a table without a
+title ends its toolbar with them. Left at `null`, the theme decides (a theme may draw bars), else `plain`. Set
+`kabinet.headings` to `bar` to draw every card's title as a strip across its top,
+in the accent color (CSS `--panel-heading-bg` and `--panel-heading-text` change it). A section around just one table
+lends it its title, so the table's actions stand in the section's bar.
+
+```php
+// config/kabinet.php
+return ['headings' => 'bar'];
+```
+
+A table block may give its own title or none: `Block::relation('logins', LoginResource::NAME, heading: 'Sign-ins')`,
+`heading: false`.
+
+### Tables
+
+`kabinet.tables` sets every table's look; a table may say its own with the method in brackets. A look left at `null`
+(the default) isn't sent: the theme's default applies, else the panel's, shown in the comments.
+
+```php
+// config/kabinet.php
+'tables' => [
+    'per_page' => 10,                          // ->perPage()
+    'per_page_options' => [10, 25, 50, 100],   // ->perPageOptions(); per_page joins them
+    'density' => null,                         // normal | compact; ->density('compact')
+    'sticky' => ['header' => null, 'column' => null],  // off; ->sticky(header: true, column: true)
+    'filters' => [
+        'menu' => null,     // off: the filters behind a Filters button next to the search, as Nova shows them; ->filtersDropdown()
+        'label' => null,    // on: the button's label; false: its icon alone; ->filterDisplay(label: false)
+        'count' => null,    // on: how many filters are set, as a badge on it; ->filterDisplay(count: false)
+        'chips' => null,    // on: the row of set filters under the toolbar; ->filterDisplay(chips: false)
+    ],
+    'actions' => [
+        'column' => true,   // rows open by View / Edit / Delete icons, or a list such as ['view', 'edit']; false: by a click on the row; ->actionsColumn()
+        'menu' => false,    // View, Edit and Delete in the row's menu, above its actions; ->actionsColumn(menu: true)
+    ],
+],
+```
+
+Each row shows only the buttons the user may use, its actions in one menu, and a click on the row does nothing: the record's key is the link that opens it ([Where a row opens](./tables#where-a-row-opens)).
+
+Where a record action shows is its own: `->showOn('table', 'view', 'edit')`, any of them (`edit` is the form of an
+existing record). Without it, a table's rows and the view page.
 
 ### Time zone
 

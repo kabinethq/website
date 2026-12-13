@@ -1,8 +1,9 @@
 # Introduction
 
 ::: warning Experimental
-kabinet is a prototype. Nothing is published to crates.io, Packagist, npm or Go modules yet,
-and every API on this site may change.
+kabinet is at 0.x, and every API on this site may change. Published so far: `kabinet/laravel` on Packagist and
+`@kabinet/vue` on npm ([install](/backends/laravel-php/)). The Rust and Go cores are not published yet
+and are a few protocol versions behind PHP.
 :::
 
 kabinet is a framework for admin panels and business applications — back-offices, CRMs, internal tools.
@@ -25,8 +26,8 @@ Headless frontend       Vue 3.6 Vapor · component registry · composables
 UI                      standard components · your own components and pages
 ```
 
-- **Three cores in parity.** The backend exists for [Laravel Rust](https://crates.io/crates/laravel-rust),
-  Laravel PHP (Laravel 9.52+, PHP 8.3+) and Laravel Go. They pass the same protocol conformance suite,
+- **Three cores.** The backend exists for [Laravel Rust](https://crates.io/crates/laravel-rust),
+  Laravel PHP (Laravel 9.52+, PHP 8.3+) and Laravel Go. The same protocol conformance suite checks each one,
   so the frontend does not know — or care — which one it talks to.
 - **API only.** The server never renders HTML. It returns JSON: schemas, records, results.
 - **One frontend.** Vue 3.6 Vapor first; regular Vue components work through interop.

@@ -6,7 +6,7 @@
   "$defs": {
     "FieldKey": {
       "title": "FieldKey",
-      "description": "A column of the model, or `relation.column` in a table or an infolist.",
+      "description": "A column of the model, or `relation.column`: a to-one related record's, in a table or an infolist; in a form (since 1.8), a has-one or morph-one related record's.",
       "type": "string",
       "minLength": 1
     },
@@ -29,8 +29,8 @@
         "required": {
           "const": true
         },
-        "readonly": {
-          "description": "Deprecated since 1.2, to go in 2.0: `editable: false` says it. A server of 1.0–1.1 sends it, so a client still reads it.",
+        "full_width": {
+          "description": "The field takes the form's whole width, not the narrower column the others share (a rich text editor). Since 1.6.",
           "const": true
         },
         "editable": {
@@ -858,6 +858,10 @@
             "maxItems": {
               "type": "integer",
               "minimum": 1
+            },
+            "inline": {
+              "const": true,
+              "description": "Since 1.11. A row's fields on one line, their labels once above the rows."
             }
           }
         }
@@ -1062,6 +1066,17 @@
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)?(rem|px|%|ch)$",
           "description": "The column's width as a CSS length; columns without one share what is left."
+        },
+        "copyable": {
+          "const": true,
+          "description": "Since 1.14: a button next to the value copies it as shown."
+        },
+        "toggleable": {
+          "enum": [
+            "shown",
+            "hidden"
+          ],
+          "description": "Since 1.14: the user may hide or show the column; `hidden`: it starts hidden."
         }
       }
     },
@@ -1152,6 +1167,26 @@
                 "enum": [
                   "sum",
                   "avg"
+                ]
+              }
+            },
+            "summary_labels": {
+              "description": "The footer's names for the summaries, by summary, instead of the client's own: a text, or false for the number alone (`33 695`, not `Sum 33 695`).",
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "sum",
+                  "avg"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "const": false
+                  }
                 ]
               }
             }
@@ -1299,7 +1334,30 @@
       "properties": {
         "label": {
           "type": "string"
+        },
+        "default": {
+          "description": "Since 1.6. The value the filter starts with, as the client sends it: `filter[key]=default`, or a range's parts (`{ \"min\": \"5\" }`). The user may clear it, unless `required`.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "required": {
+          "description": "Since 1.6. The filter can't be cleared: without a value the server takes `default`, which it always has.",
+          "const": true
         }
+      },
+      "dependentRequired": {
+        "required": [
+          "default"
+        ]
       }
     },
     "Filter": {
@@ -1324,8 +1382,23 @@
         },
         {
           "$ref": "#/$defs/DateRangeFilter"
+        },
+        {
+          "$ref": "#/$defs/TextFilter"
         }
       ]
+    },
+    "TextFilter": {
+      "title": "TextFilter",
+      "description": "Since 1.8. `filter[key]=text`: free text the server matches its own way (an exact column by default).",
+      "type": "object",
+      "required": ["key", "component", "props"],
+      "properties": {
+        "key": { "$ref": "#/$defs/FieldKey" },
+        "component": { "const": "TextFilter" },
+        "props": { "type": "object", "allOf": [{ "$ref": "#/$defs/FilterProps" }], "unevaluatedProperties": false }
+      },
+      "additionalProperties": false
     },
     "BooleanFilter": {
       "title": "BooleanFilter",
@@ -1921,6 +1994,10 @@
       "properties": {
         "label": {
           "type": "string"
+        },
+        "copyable": {
+          "const": true,
+          "description": "Since 1.14: a button next to the value copies it as shown."
         }
       }
     },

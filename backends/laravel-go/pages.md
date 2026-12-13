@@ -55,7 +55,7 @@ To limit the whole page to some users, set `Authorize`. Others don't see it in t
 | `Section(children...)` | a titled box: `.Label`, `.Description` |
 | `Grid(children...)` | children side by side, see below |
 | `Tabs(Tab(label, children...)...)` | one tab per group of blocks |
-| `TableBlock(resource)` | a resource's table: `.Filter(key, value)`, `.Actions(names...)` |
+| `TableBlock(resource)` | a resource's table: `.Filter(key, value)`, `.Actions(names...)`, `.ColumnKeys(keys...)` (only these columns of its table, in order; an unknown key panics at startup) |
 | `FormBlock(resource)`, `InfolistBlock(resource)` | a resource's form or view |
 | `RelationBlock[P, R](relation, resource)` | on a resource's view or edit screen: the record's to-many relation ([Relation managers](./resources#relation-managers)) |
 | `ActionsBlock(resource, names...)` | buttons for those actions |

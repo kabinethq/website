@@ -4,6 +4,11 @@
   "title": "Common",
   "description": "Pieces every area shares: keys, dates, error bodies.",
   "$defs": {
+    "ButtonShow": {
+      "title": "ButtonShow",
+      "description": "How a button shows: its icon, its label, or both.",
+      "enum": ["icon", "label", "both"]
+    },
     "Key": {
       "title": "Key",
       "description": "A record key: an opaque string (an integer, a UUID…); only the backend knows what it means.",
